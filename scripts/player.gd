@@ -3,6 +3,7 @@ extends CharacterBody2D
 
 @export var move_speed := 76.0
 
+const FACING_STEP := PI / 4.0
 var _facing := Vector2.RIGHT
 @onready var _joystick: Control = get_node_or_null("../HUD/Joystick")
 
@@ -14,31 +15,40 @@ func _physics_process(_delta: float) -> void:
 			direction = touch_direction
 
 	if direction.length_squared() > 0.01:
-		_facing = direction.normalized()
+		var angle := round(direction.angle() / FACING_STEP) * FACING_STEP
+		var next_facing := Vector2.RIGHT.rotated(angle)
+		if not next_facing.is_equal_approx(_facing):
+			_facing = next_facing
+			queue_redraw()
 
 	velocity = direction.normalized() * move_speed
 	move_and_slide()
-	queue_redraw()
 
 func _draw() -> void:
-	# Shadow.
-	draw_rect(Rect2(-6, -2, 13, 9), Color(0.035, 0.045, 0.04, 0.55))
-	# Backpack.
-	draw_rect(Rect2(-6, -5, 4, 9), Color(0.24, 0.20, 0.13, 1))
-	draw_rect(Rect2(-5, -4, 2, 6), Color(0.36, 0.30, 0.18, 1))
+	# Ground shadow.
+	draw_rect(Rect2(-7, -1, 15, 9), Color(0.035, 0.045, 0.04, 0.55))
+	# Backpack and straps.
+	draw_rect(Rect2(-7, -6, 5, 10), Color(0.18, 0.20, 0.15, 1))
+	draw_rect(Rect2(-6, -5, 3, 7), Color(0.38, 0.31, 0.19, 1))
+	draw_rect(Rect2(-3, -5, 2, 9), Color(0.10, 0.12, 0.10, 1))
 	# Legs and boots.
 	draw_rect(Rect2(-4, 3, 3, 4), Color(0.13, 0.15, 0.13, 1))
 	draw_rect(Rect2(1, 3, 3, 4), Color(0.13, 0.15, 0.13, 1))
 	draw_rect(Rect2(-4, 6, 4, 2), Color(0.07, 0.075, 0.07, 1))
 	draw_rect(Rect2(1, 6, 4, 2), Color(0.07, 0.075, 0.07, 1))
-	# Body armor.
-	draw_rect(Rect2(-5, -4, 10, 9), Color(0.25, 0.29, 0.22, 1))
+	# Jacket, tactical vest and pouches.
+	draw_rect(Rect2(-5, -4, 10, 9), Color(0.19, 0.23, 0.18, 1))
 	draw_rect(Rect2(-3, -3, 6, 7), Color(0.37, 0.34, 0.24, 1))
-	draw_rect(Rect2(-4, 0, 8, 2), Color(0.12, 0.14, 0.12, 1))
-	# Head and hood.
+	draw_rect(Rect2(-4, 0, 8, 2), Color(0.10, 0.12, 0.10, 1))
+	draw_rect(Rect2(-4, -2, 2, 3), Color(0.49, 0.39, 0.24, 1))
+	draw_rect(Rect2(2, -2, 2, 3), Color(0.49, 0.39, 0.24, 1))
+	# Hood, head and respirator silhouette.
+	draw_rect(Rect2(-5, -11, 10, 9), Color(0.16, 0.19, 0.15, 1))
 	draw_rect(Rect2(-4, -10, 8, 7), Color(0.43, 0.35, 0.25, 1))
-	draw_rect(Rect2(-5, -10, 10, 3), Color(0.18, 0.21, 0.17, 1))
-	draw_rect(Rect2(-3, -8, 6, 2), Color(0.09, 0.11, 0.10, 1))
-	# Weapon silhouette, kept deliberately small for this movement prototype.
+	draw_rect(Rect2(-4, -7, 8, 3), Color(0.16, 0.19, 0.17, 1))
+	draw_rect(Rect2(-3, -7, 2, 2), Color(0.09, 0.12, 0.12, 1))
+	draw_rect(Rect2(1, -7, 2, 2), Color(0.09, 0.12, 0.12, 1))
+	# Weapon silhouette follows one of eight directions.
 	var weapon_offset := _facing * 6.0
-	draw_rect(Rect2(weapon_offset.x - 1.0, weapon_offset.y - 1.0, 8, 2), Color(0.075, 0.08, 0.07, 1))
+	draw_rect(Rect2(weapon_offset.x - 1.0, weapon_offset.y - 1.0, 8, 2), Color(0.055, 0.06, 0.055, 1))
+	draw_rect(Rect2(weapon_offset.x + 4.0, weapon_offset.y - 1.0, 2, 2), Color(0.31, 0.29, 0.23, 1))
