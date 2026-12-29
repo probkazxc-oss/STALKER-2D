@@ -249,10 +249,10 @@ func _seek_cover_after_hit() -> void:
 	var best_distance := INF
 	for distance in [28.0, 40.0, 52.0]:
 		for candidate in COVER_DIRECTIONS:
-			var offset := candidate.normalized() * distance
+			var offset: Vector2 = candidate.normalized() * float(distance)
 			if test_move(global_transform, offset):
 				continue
-			var candidate_position := global_position + offset
+			var candidate_position: Vector2 = global_position + offset
 			var query := PhysicsRayQueryParameters2D.create(candidate_position, _player.global_position)
 			query.collision_mask = 1
 			query.exclude = [get_rid()]
