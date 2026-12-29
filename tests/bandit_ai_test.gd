@@ -127,8 +127,15 @@ func _run_tests() -> void:
 	if int(bandit.get("state")) != 1:
 		_fail("Player footstep noise should alert a nearby patrolling bandit.")
 		return
+	player.global_position = Vector2(143.0, 116.0)
+	player.call("_emit_footstep_noise")
+	bandit.call("_update_ai", 0.12)
+	var heard_position: Vector2 = bandit.get("last_known_player_position")
+	if int(bandit.get("state")) != 1 or not heard_position.is_equal_approx(player.global_position):
+		_fail("A bandit investigating nearby should update its lead when it hears new footsteps.")
+		return
 
-	print("BANDIT_AI_TESTS_PASSED: patrol, field of view, wall occlusion, doorway visibility, suspicion, chase, bounded search, return, noise and footsteps.")
+	print("BANDIT_AI_TESTS_PASSED: patrol, field of view, wall occlusion, doorway visibility, suspicion, chase, bounded search, return, noise and repeated footsteps.")
 	quit(0)
 
 func _fail(message: String) -> void:
