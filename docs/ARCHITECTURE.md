@@ -16,6 +16,9 @@
 - Physical world boundaries, solid debris and three enterable ruins with doorway gaps.
 - Static collision is created once when the world enters the scene tree.
 - Ground detail is sparse and deterministic; the world is drawn by one CanvasItem instead of thousands of individual scene nodes.
+- A reusable health component tracks current and maximum health, emits change/death signals, supports damage, healing and reset.
+- Player movement stops at zero health; an explicit respawn method restores health and movement.
+- A compact, non-interactive HUD observes health state and displays the current HP bar.
 
 The environment and character are still original code-drawn placeholders, not final production sprite sheets. They validate scale, collision, camera behavior, input and the first location layout before dedicated art production.
 
@@ -34,7 +37,7 @@ Systems should communicate through small, explicit interfaces or Godot signals. 
 
 1. Foundation: project import, main-scene startup, player movement and touch joystick. Desktop/device input still needs manual verification.
 2. First location: collision boundaries, ruin walls and doorways, solid debris, deterministic ground details and camera limits. Automated headless regression tests cover collision counts, map boundaries, wall blocking and doorway access.
-3. Survival loop: health, ammunition, inventory, loot containers and save/load.
+3. Survival loop, stage 1: health component, damage/healing API, death state, respawn hook and health HUD. Automated regression tests cover health transitions and existing world collision behavior. Damage sources, consumable items, inventory and persistence are subsequent stages.
 4. Combat: weapons, projectiles/hitscan, enemy AI and damage feedback.
 5. Zone systems: anomalies, artifacts, radiation, mutants, weather and day/night.
 6. Content: NPCs, traders, factions, quests and multiple locations.
