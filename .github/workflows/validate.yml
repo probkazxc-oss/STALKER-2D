@@ -42,3 +42,6 @@ jobs:
 
       - name: Run final bandit patrol and physics regression suite
         run: godot/Godot_v4.8-stable_linux.x86_64 --headless --path . --script res://tests/bandit_ai_test.gd
+
+      - name: Run combat, projectile and cover regression suite
+        run: godot/Godot_v4.8-stable_linux.x86_64 --headless --path . --script res://tests/combat_test.gd
