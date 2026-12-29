@@ -144,17 +144,17 @@ func _move_toward_current_goal(_delta: float) -> void:
 	var target := global_position
 	match state:
 		State.PATROL:
-		target = _get_patrol_target()
-		if global_position.distance_to(target) <= 8.0:
-			_patrol_index = (_patrol_index + 1) % maxi(1, patrol_points.size())
 			target = _get_patrol_target()
+			if global_position.distance_to(target) <= 8.0:
+				_patrol_index = (_patrol_index + 1) % maxi(1, patrol_points.size())
+				target = _get_patrol_target()
 		State.SUSPICIOUS:
 			has_goal = false
 		State.INVESTIGATE, State.CHASE:
 			target = last_known_player_position
 		State.SEARCH:
 			has_goal = global_position.distance_to(last_known_player_position) > 10.0
-		target = last_known_player_position
+			target = last_known_player_position
 		State.RETURN:
 			target = _get_patrol_target()
 
