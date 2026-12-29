@@ -183,7 +183,7 @@ func _move_toward_current_goal(_delta: float) -> void:
 	var target := global_position
 	match state:
 		State.PATROL:
-		target = _get_patrol_target()
+			target = _get_patrol_target()
 			if global_position.distance_to(target) <= 8.0:
 				_patrol_index = (_patrol_index + 1) % maxi(1, patrol_points.size())
 				target = _get_patrol_target()
