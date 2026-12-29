@@ -23,7 +23,10 @@
 - Bandit vision uses range, field-of-view angle and a physics ray, so solid walls block sight while doorways remain visible.
 - Lost targets are remembered only at their last seen position. After a grace period the bandit searches that location, then returns to its patrol route.
 - Noise can be reported through `notify_noise(position, loudness)`; nearby bandits become suspicious and investigate the source.
-- Player footsteps emit low-intensity noise every 0.72 seconds while moving. Walls block sight but do not block sound, so hiding nearby still requires attention to movement noise.
+- Player footsteps emit low-intensity noise every 0.72 seconds while moving. Gunfire emits a high-loudness noise event that nearby bandits can investigate.
+- Player firing uses a touch HUD control and physical Area2D projectiles. Projectiles collide with world geometry and bandits, but not the player.
+- The bandit has its own health component, displays a compact health bar, returns fire only with a clear ray to the player, and is removed after lethal damage.
+- Player and bandit attacks use separate collision layers; walls block both projectile hits and enemy return fire.
 - The search timer starts only after the bandit reaches the last known position; it then searches briefly before returning to patrol.
 - AI perception is sampled every 0.12 seconds; movement remains physics-driven. Local steering probes help avoid nearby solid obstacles without a navigation server.
 
@@ -34,7 +37,7 @@ The environment and characters are still original code-drawn placeholders, not f
 - Keep gameplay state separate from drawing.
 - Use small explicit APIs and signals between systems.
 - Avoid per-frame allocations and avoid processing distant entities when they are not relevant.
-- When weapons are implemented, firing and loud movement should notify nearby bandits through their `bandits` group and `notify_noise` method.
+- Weapon firing and loud movement notify nearby bandits through their `bandits` group and `notify_noise` method.
 - Current steering is local obstacle avoidance, not a full pathfinding solution. Complex multi-room navigation will need a baked navigation map or waypoint graph before larger encounters are added.
 
 ## Milestones
@@ -43,7 +46,7 @@ The environment and characters are still original code-drawn placeholders, not f
 2. First location: collision boundaries, ruin walls and doorways, solid debris, deterministic ground details and camera limits.
 3. Survival loop, stage 1: health component, damage/healing API, death state, respawn hook and health HUD.
 4. Enemy awareness: patrol, field-of-view and wall occlusion, noise investigation, finite pursuit, search and return. Automated tests cover visibility, wall/doorway occlusion and state transitions.
-5. Combat: weapons, projectiles/hitscan, enemy attacks and damage feedback.
+5. Combat, stage 1: single-shot player weapon, touch fire control, physical projectiles, cover collision, bandit health and line-of-sight return fire. Automated tests cover damage, cooldowns, cover and death. Ammo, reloads, weapon switching, hit reactions and richer effects remain future work.
 6. Zone systems: anomalies, artifacts, radiation, weather and day/night.
 7. Content: mutants, traders, factions, quests and multiple locations.
 8. Mobile hardening and local co-op: profile on device; test Wi-Fi co-op on two physical Android devices through a hotspot.
