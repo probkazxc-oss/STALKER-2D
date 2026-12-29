@@ -2,20 +2,28 @@ extends CharacterBody2D
 ## Player controller. Keyboard is for editor testing; joystick is used on touch screens.
 
 @export var move_speed := 76.0
+@export_range(0.1, 1.5, 0.05) var weapon_cooldown := 0.42
 
+const PROJECTILE_SCENE: PackedScene = preload("res://scenes/projectile.tscn")
 const FACING_STEP := PI / 4.0
 var _facing := Vector2.RIGHT
 var _footstep_timer := 0.0
 const FOOTSTEP_INTERVAL := 0.72
 const FOOTSTEP_LOUDNESS := 0.35
+const SHOT_LOUDNESS := 1.0
+var _weapon_cooldown_remaining := 0.0
 @onready var _joystick: Control = get_node_or_null("../HUD/Joystick")
+@onready var _fire_button: Control = get_node_or_null("../HUD/FireButton")
 @onready var _health: Node = get_node_or_null("Health")
 
 func _ready() -> void:
 	if _health != null:
 		_health.connect("died", Callable(self, "_on_health_depleted"))
+	if _fire_button != null and _fire_button.has_signal("fired"):
+		_fire_button.connect("fired", Callable(self, "fire_weapon"))
 
 func _physics_process(delta: float) -> void:
+	_weapon_cooldown_remaining = maxf(0.0, _weapon_cooldown_remaining - delta)
 	var direction := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 	if _joystick != null and _joystick.has_method("get_output"):
 		var touch_direction: Vector2 = _joystick.get_output()
@@ -41,9 +49,26 @@ func _physics_process(delta: float) -> void:
 		_footstep_timer = 0.0
 
 func _emit_footstep_noise() -> void:
+	_emit_noise(FOOTSTEP_LOUDNESS)
+
+func _emit_noise(loudness: float) -> void:
 	for bandit in get_tree().get_nodes_in_group("bandits"):
 		if is_instance_valid(bandit) and bandit.has_method("notify_noise"):
-			bandit.call("notify_noise", global_position, FOOTSTEP_LOUDNESS)
+			bandit.call("notify_noise", global_position, loudness)
+
+func fire_weapon() -> bool:
+	if not is_physics_processing() or _weapon_cooldown_remaining > 0.0:
+		return false
+	var projectile := PROJECTILE_SCENE.instantiate() as Area2D
+	if projectile == null:
+		push_error("Player weapon could not instantiate projectile scene.")
+		return false
+	get_parent().add_child(projectile)
+	projectile.global_position = global_position + _facing * 14.0
+	projectile.call("launch", _facing)
+	_weapon_cooldown_remaining = weapon_cooldown
+	_emit_noise(SHOT_LOUDNESS)
+	return true
 
 func apply_damage(amount: int) -> bool:
 	if _health == null:
