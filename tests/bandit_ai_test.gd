@@ -86,6 +86,7 @@ func _run_tests() -> void:
 
 	bandit.global_position = Vector2(100.0, 130.0)
 	player.global_position = Vector2(100.0, 170.0)
+	bandit.set("facing_direction", Vector2.DOWN)
 	await physics_frame
 	bandit.call("_update_ai", 2.5)
 	if int(bandit.get("state")) != 4:
