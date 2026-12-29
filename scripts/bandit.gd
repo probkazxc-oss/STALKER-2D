@@ -1,0 +1,206 @@
+extends CharacterBody2D
+## Lightweight bandit AI: patrol, suspicion, investigation, chase, search and return.
+## Perception is sampled at a low fixed rate; movement remains physics-driven.
+
+enum State { PATROL, SUSPICIOUS, INVESTIGATE, CHASE, SEARCH, RETURN }
+
+const THINK_INTERVAL := 0.12
+const STEERING_PROBE_DISTANCE := 12.0
+const STEERING_DIRECTIONS: Array[Vector2] = [
+	Vector2.RIGHT, Vector2(1.0, 1.0), Vector2.DOWN, Vector2(-1.0, 1.0),
+	Vector2.LEFT, Vector2(-1.0, -1.0), Vector2.UP, Vector2(1.0, -1.0)
+]
+
+@export var move_speed := 34.0
+@export_range(24.0, 360.0, 1.0) var view_distance := 156.0
+@export_range(20.0, 180.0, 1.0) var view_angle_degrees := 105.0
+@export_range(0.2, 8.0, 0.1) var lose_sight_seconds := 2.4
+@export_range(0.5, 12.0, 0.1) var search_seconds := 4.5
+@export_range(40.0, 400.0, 1.0) var hearing_distance := 210.0
+@export var patrol_points: Array[Vector2] = []
+
+var state: State = State.PATROL
+var facing_direction := Vector2.LEFT
+var last_known_player_position := Vector2.ZERO
+
+var _player: CharacterBody2D
+var _home_position := Vector2.ZERO
+var _patrol_index := 0
+var _think_accumulator := 0.0
+var _lost_sight_timer := 0.0
+var _state_timer := 0.0
+var _noise_position := Vector2.ZERO
+var _noise_pending := false
+
+func _ready() -> void:
+	_player = get_node_or_null("../Player") as CharacterBody2D
+	_home_position = global_position
+	if patrol_points.is_empty():
+		patrol_points = [
+			_home_position + Vector2(-42.0, 0.0),
+			_home_position + Vector2(42.0, 0.0)
+		]
+	add_to_group("bandits")
+	queue_redraw()
+
+func _physics_process(delta: float) -> void:
+	if _player == null or not is_instance_valid(_player):
+		_player = get_node_or_null("../Player") as CharacterBody2D
+		velocity = Vector2.ZERO
+		return
+
+	_think_accumulator += delta
+	if _think_accumulator >= THINK_INTERVAL:
+		var elapsed := _think_accumulator
+		_think_accumulator = 0.0
+		_update_ai(elapsed)
+
+	_move_toward_current_goal(delta)
+
+func can_see_player() -> bool:
+	if _player == null or not is_instance_valid(_player):
+		return false
+	var offset := _player.global_position - global_position
+	var distance := offset.length()
+	if distance > view_distance or distance < 0.001:
+		return false
+	var forward := facing_direction.normalized()
+	if forward.dot(offset / distance) < cos(deg_to_rad(view_angle_degrees * 0.5)):
+		return false
+
+	var query := PhysicsRayQueryParameters2D.create(global_position, _player.global_position)
+	query.collision_mask = 1
+	query.exclude = [get_rid()]
+	var hit := get_world_2d().direct_space_state.intersect_ray(query)
+	return not hit.is_empty() and hit.get("collider") == _player
+
+func notify_noise(noise_position: Vector2, loudness: float = 1.0) -> void:
+	var effective_radius := hearing_distance * clampf(loudness, 0.0, 1.0)
+	if effective_radius <= 0.0 or global_position.distance_to(noise_position) > effective_radius:
+		return
+	_noise_position = noise_position
+	_noise_pending = true
+
+func _update_ai(delta: float) -> void:
+	var sees_player := can_see_player()
+	if sees_player:
+		last_known_player_position = _player.global_position
+		_lost_sight_timer = 0.0
+
+	match state:
+		State.PATROL:
+			if sees_player:
+				_set_state(State.CHASE)
+			elif _noise_pending:
+				_noise_pending = false
+				last_known_player_position = _noise_position
+				_state_timer = 0.65
+				_set_state(State.SUSPICIOUS)
+		State.SUSPICIOUS:
+			if sees_player:
+				_set_state(State.CHASE)
+			else:
+				_state_timer -= delta
+				if _state_timer <= 0.0:
+					_set_state(State.INVESTIGATE)
+		State.INVESTIGATE:
+			if sees_player:
+				_set_state(State.CHASE)
+			elif global_position.distance_to(last_known_player_position) <= 10.0:
+				_state_timer = search_seconds
+				_set_state(State.SEARCH)
+		State.CHASE:
+			if not sees_player:
+				_lost_sight_timer += delta
+				if _lost_sight_timer >= lose_sight_seconds:
+					_state_timer = search_seconds
+					_set_state(State.SEARCH)
+		State.SEARCH:
+			if sees_player:
+				_set_state(State.CHASE)
+			else:
+				_state_timer -= delta
+				if _state_timer <= 0.0:
+					_set_state(State.RETURN)
+		State.RETURN:
+			if sees_player:
+				_set_state(State.CHASE)
+			elif global_position.distance_to(_get_patrol_target()) <= 12.0:
+				_set_state(State.PATROL)
+
+func _set_state(next_state: State) -> void:
+	if state == next_state:
+		return
+	state = next_state
+	queue_redraw()
+
+func _get_patrol_target() -> Vector2:
+	if patrol_points.is_empty():
+		return _home_position
+	return patrol_points[_patrol_index % patrol_points.size()]
+
+func _move_toward_current_goal(_delta: float) -> void:
+	var has_goal := true
+	var target := global_position
+	match state:
+		State.PATROL:
+		target = _get_patrol_target()
+		if global_position.distance_to(target) <= 8.0:
+			_patrol_index = (_patrol_index + 1) % maxi(1, patrol_points.size())
+			target = _get_patrol_target()
+		State.SUSPICIOUS:
+			has_goal = false
+		State.INVESTIGATE, State.CHASE:
+			target = last_known_player_position
+		State.SEARCH:
+			has_goal = global_position.distance_to(last_known_player_position) > 10.0
+		target = last_known_player_position
+		State.RETURN:
+			target = _get_patrol_target()
+
+	if not has_goal:
+		velocity = Vector2.ZERO
+		move_and_slide()
+		return
+
+	var desired := target - global_position
+	if desired.length_squared() <= 4.0:
+		velocity = Vector2.ZERO
+		move_and_slide()
+		return
+	var direction := _get_steering_direction(desired.normalized())
+	if direction.length_squared() > 0.01:
+		facing_direction = direction
+	velocity = direction * move_speed
+	move_and_slide()
+
+func _get_steering_direction(desired: Vector2) -> Vector2:
+	if not test_move(global_transform, desired * STEERING_PROBE_DISTANCE):
+		return desired
+
+	var best_direction := Vector2.ZERO
+	var best_score := -INF
+	for candidate in STEERING_DIRECTIONS:
+		var direction := candidate.normalized()
+		if test_move(global_transform, direction * STEERING_PROBE_DISTANCE):
+			continue
+		var score := direction.dot(desired)
+		if score > best_score:
+			best_score = score
+			best_direction = direction
+	return best_direction
+
+func _draw() -> void:
+	# Distinct dark-red bandit silhouette; original placeholder art, not game assets.
+	draw_rect(Rect2(-6.0, -2.0, 12.0, 10.0), Color(0.035, 0.04, 0.035, 0.5))
+	draw_rect(Rect2(-5.0, -4.0, 10.0, 10.0), Color(0.25, 0.16, 0.13, 1.0))
+	draw_rect(Rect2(-4.0, -10.0, 8.0, 7.0), Color(0.34, 0.25, 0.19, 1.0))
+	draw_rect(Rect2(-4.0, -7.0, 8.0, 3.0), Color(0.12, 0.10, 0.085, 1.0))
+	draw_rect(Rect2(-4.0, 1.0, 8.0, 3.0), Color(0.12, 0.11, 0.09, 1.0))
+	var weapon_end := facing_direction.normalized() * 13.0
+	draw_line(facing_direction * 4.0, weapon_end, Color(0.045, 0.05, 0.045, 1.0), 2.0)
+	draw_rect(Rect2(weapon_end.x - 1.0, weapon_end.y - 1.0, 3.0, 3.0), Color(0.40, 0.37, 0.29, 1.0))
+	if state == State.SUSPICIOUS or state == State.SEARCH:
+		draw_rect(Rect2(-1.0, -16.0, 2.0, 3.0), Color(0.88, 0.62, 0.20, 1.0))
+	elif state == State.CHASE:
+		draw_rect(Rect2(-1.0, -17.0, 2.0, 4.0), Color(0.78, 0.18, 0.12, 1.0))
