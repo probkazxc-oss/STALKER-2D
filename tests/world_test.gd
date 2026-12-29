@@ -72,32 +72,32 @@ func _run_tests() -> void:
 		_fail("Camera maximum limits do not match the map size.")
 		return
 
-	if int(health.current_health) != 100 or int(health.maximum_health) != 100:
+	if int(health.get("current_health")) != 100 or int(health.get("maximum_health")) != 100:
 		_fail("Player health must initialize at 100/100.")
 		return
-	if not player.apply_damage(25) or int(health.current_health) != 75:
+	if not player.call("apply_damage", 25) or int(health.current_health) != 75:
 		_fail("Player damage did not reduce health from 100 to 75.")
 		return
-	if not player.heal(10) or int(health.current_health) != 85:
+	if not player.call("heal", 10) or int(health.current_health) != 85:
 		_fail("Healing did not restore 10 health.")
 		return
-	if not player.heal(500) or int(health.current_health) != 100:
+	if not player.call("heal", 500) or int(health.current_health) != 100:
 		_fail("Healing must clamp health to its maximum.")
 		return
-	if player.heal(1):
+	if player.call("heal", 1):
 		_fail("Healing at full health should not change state.")
 		return
-	if not player.apply_damage(100) or int(health.current_health) != 0:
+	if not player.call("apply_damage", 100) or int(health.current_health) != 0:
 		_fail("Lethal damage did not reduce health to zero.")
 		return
 	if player.is_physics_processing():
 		_fail("Player movement must stop on death.")
 		return
-	if player.apply_damage(1) or player.heal(1):
+	if player.call("apply_damage", 1) or player.heal(1):
 		_fail("A dead player must not receive damage or healing before respawn.")
 		return
 
-	player.respawn(Vector2(240.0, 135.0))
+	player.call("respawn", Vector2(240.0, 135.0))
 	if int(health.current_health) != 100 or not player.is_physics_processing():
 		_fail("Respawn must restore full health and re-enable movement.")
 		return
