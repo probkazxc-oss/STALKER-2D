@@ -39,7 +39,7 @@ zoom = Vector2(1, 1)
 [node name="Bandit" type="CharacterBody2D" parent="."]
 position = Vector2(470, 135)
 script = ExtResource("6_bandit")
-patrol_points = Array[Vector2]([Vector2(430, 135), Vector2(520, 135)])
+patrol_points = Array[Vector2]([Vector2(380, 135), Vector2(500, 135)])
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Bandit"]
 shape = SubResource("CircleShape2D_bandit")
