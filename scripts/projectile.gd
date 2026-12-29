@@ -1,5 +1,7 @@
 extends Area2D
-## Lightweight physical bullet. World geometry blocks it; only bandits receive damage.
+## Physical bullet with collision-safe impact feedback.
+
+const COMBAT_EFFECT_SCRIPT: Script = preload("res://scripts/combat_effect.gd")
 
 @export var speed := 360.0
 @export var damage := 25
@@ -29,8 +31,13 @@ func _physics_process(delta: float) -> void:
 	global_position += direction * speed * delta
 
 func _on_body_entered(body: Node2D) -> void:
+	var effect := Node2D.new()
+	effect.set_script(COMBAT_EFFECT_SCRIPT)
+	get_parent().add_child(effect)
+	effect.global_position = global_position
+	effect.call("configure", "impact", direction)
 	if body.is_in_group("bandits") and body.has_method("apply_damage"):
-		body.call("apply_damage", damage)
+		body.call("apply_damage", damage, direction)
 	queue_free()
 
 func _draw() -> void:
