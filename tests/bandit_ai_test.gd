@@ -1,0 +1,94 @@
+extends SceneTree
+## Regression tests for bandit perception and finite pursuit behavior.
+
+func _initialize() -> void:
+	call_deferred("_run_tests")
+
+func _run_tests() -> void:
+	var script := GDScript.new()
+	script.source_code = FileAccess.get_file_as_string("res://scripts/bandit.gd")
+	if script.source_code.is_empty() or script.reload() != OK:
+		_fail("Bandit AI script could not be parsed.")
+		return
+
+	var packed := load("res://scenes/main.tscn") as PackedScene
+	if packed == null:
+		_fail("Main scene could not be loaded.")
+		return
+	var scene := packed.instantiate()
+	root.add_child(scene)
+	await physics_frame
+
+	var player := scene.get_node_or_null("Player") as CharacterBody2D
+	var bandit := scene.get_node_or_null("Bandit") as CharacterBody2D
+	if player == null or bandit == null:
+		_fail("Player or Bandit node is missing from the main scene.")
+		return
+
+	bandit.global_position = Vector2(320.0, 135.0)
+	player.global_position = Vector2(260.0, 135.0)
+	bandit.set("facing_direction", Vector2.LEFT)
+	if not bool(bandit.call("can_see_player")):
+		_fail("Bandit should see a nearby player in its forward field of view.")
+		return
+
+	bandit.set("facing_direction", Vector2.RIGHT)
+	if bool(bandit.call("can_see_player")):
+		_fail("Bandit should not see a player behind its field of view.")
+		return
+
+	# The southern wall of the first ruin blocks sight at x=100; the doorway does not.
+	bandit.global_position = Vector2(100.0, 130.0)
+	player.global_position = Vector2(100.0, 170.0)
+	bandit.set("facing_direction", Vector2.DOWN)
+	if bool(bandit.call("can_see_player")):
+		_fail("A solid ruin wall must block line of sight.")
+		return
+
+	# An open doorway must preserve visibility through the same wall line.
+	bandit.global_position = Vector2(141.0, 130.0)
+	player.global_position = Vector2(141.0, 170.0)
+	if not bool(bandit.call("can_see_player")):
+		_fail("The open ruin doorway should not block line of sight.")
+		return
+
+	# Seeing the player starts pursuit. Losing sight starts a bounded search.
+	bandit.global_position = Vector2(320.0, 135.0)
+	player.global_position = Vector2(260.0, 135.0)
+	bandit.set("facing_direction", Vector2.LEFT)
+	bandit.call("_update_ai", 0.12)
+	if int(bandit.get("state")) != 3:
+		_fail("Seeing the player must transition the bandit to CHASE.")
+		return
+
+	bandit.global_position = Vector2(100.0, 130.0)
+	player.global_position = Vector2(100.0, 170.0)
+	bandit.call("_update_ai", 2.5)
+	if int(bandit.get("state")) != 4:
+		_fail("Losing sight longer than the grace period must transition to SEARCH.")
+		return
+	bandit.call("_update_ai", 5.0)
+	if int(bandit.get("state")) != 5:
+		_fail("An expired search must transition to RETURN.")
+		return
+
+	# Noise should create suspicion, then investigation, without omniscient pursuit.
+	bandit.global_position = Vector2(320.0, 135.0)
+	player.global_position = Vector2(700.0, 135.0)
+	bandit.call("notify_noise", Vector2(350.0, 135.0), 0.8)
+	bandit.call("_set_state", 0)
+	bandit.call("_update_ai", 0.12)
+	if int(bandit.get("state")) != 1:
+		_fail("A nearby noise should make a patrolling bandit suspicious.")
+		return
+	bandit.call("_update_ai", 0.8)
+	if int(bandit.get("state")) != 2:
+		_fail("A suspicious bandit should investigate the noise source.")
+		return
+
+	print("BANDIT_AI_TESTS_PASSED: field of view, wall occlusion, doorway visibility, chase, search, return and noise investigation.")
+	quit(0)
+
+func _fail(message: String) -> void:
+	push_error("BANDIT_AI_TEST_FAILED: " + message)
+	quit(1)
