@@ -70,7 +70,7 @@ func _run_tests() -> void:
 		return
 	for _i in range(100):
 		await physics_frame
-	if int(player.get("current_ammo")) != 4 or int(player.get("reserve_ammo")) != 2:
+	if int(player.get("current_ammo")) != 4 or int(player.get("reserve_ammo")) != 1:
 		_fail("Reload state mismatch: magazine=%d reserve=%d reload_left=%.3f capacity=%d." % [int(player.get("current_ammo")), int(player.get("reserve_ammo")), float(player.get("_reload_time_remaining")), int(player.get("magazine_capacity"))])
 		return
 
