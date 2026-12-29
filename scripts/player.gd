@@ -10,7 +10,7 @@ var _facing := Vector2.RIGHT
 
 func _ready() -> void:
 	if _health != null:
-		_health.died.connect(_on_health_depleted)
+		_health.connect("died", Callable(self, "_on_health_depleted"))
 
 func _physics_process(_delta: float) -> void:
 	var direction := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
@@ -32,18 +32,18 @@ func _physics_process(_delta: float) -> void:
 func apply_damage(amount: int) -> bool:
 	if _health == null:
 		return false
-	return _health.take_damage(amount)
+	return bool(_health.call("take_damage", amount))
 
 func heal(amount: int) -> bool:
 	if _health == null:
 		return false
-	return _health.heal(amount)
+	return bool(_health.call("heal", amount))
 
 func respawn(spawn_position: Vector2) -> void:
 	global_position = spawn_position
 	velocity = Vector2.ZERO
 	if _health != null:
-		_health.reset()
+		_health.call("reset")
 	set_physics_process(true)
 
 func _on_health_depleted() -> void:
