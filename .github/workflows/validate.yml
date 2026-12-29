@@ -37,5 +37,8 @@ jobs:
       - name: Run main scene smoke test
         run: godot/Godot_v4.8-stable_linux.x86_64 --headless --path . --quit-after 5
 
-      - name: Run world collision regression tests
+      - name: Run world collision and survival regression tests
         run: godot/Godot_v4.8-stable_linux.x86_64 --headless --path . --script res://tests/world_test.gd
+
+      - name: Run bandit AI regression tests
+        run: godot/Godot_v4.8-stable_linux.x86_64 --headless --path . --script res://tests/bandit_ai_test.gd
