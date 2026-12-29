@@ -6,6 +6,11 @@ extends CharacterBody2D
 const FACING_STEP := PI / 4.0
 var _facing := Vector2.RIGHT
 @onready var _joystick: Control = get_node_or_null("../HUD/Joystick")
+@onready var _health: Node = get_node_or_null("Health")
+
+func _ready() -> void:
+	if _health != null:
+		_health.died.connect(_on_health_depleted)
 
 func _physics_process(_delta: float) -> void:
 	var direction := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
@@ -23,6 +28,27 @@ func _physics_process(_delta: float) -> void:
 
 	velocity = direction.normalized() * move_speed
 	move_and_slide()
+
+func apply_damage(amount: int) -> bool:
+	if _health == null:
+		return false
+	return _health.take_damage(amount)
+
+func heal(amount: int) -> bool:
+	if _health == null:
+		return false
+	return _health.heal(amount)
+
+func respawn(spawn_position: Vector2) -> void:
+	global_position = spawn_position
+	velocity = Vector2.ZERO
+	if _health != null:
+		_health.reset()
+	set_physics_process(true)
+
+func _on_health_depleted() -> void:
+	velocity = Vector2.ZERO
+	set_physics_process(false)
 
 func _draw() -> void:
 	# Ground shadow.
