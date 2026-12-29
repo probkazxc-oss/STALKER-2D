@@ -27,10 +27,15 @@ func _run_tests() -> void:
 	bandit.set_physics_process(false)
 
 	var patrol_points: Array = bandit.get("patrol_points")
-	var patrol_enters_player_vision := false
-	for patrol_point in patrol_points:
-		if (patrol_point as Vector2).distance_to(player.global_position) <= float(bandit.get("view_distance")):
-			patrol_enters_player_vision = true
+	if patrol_points.size() < 2:
+		_fail("The bandit needs at least two patrol points.")
+		return
+	var first_patrol_point: Vector2 = patrol_points[0]
+	var second_patrol_point: Vector2 = patrol_points[1]
+	var patrol_enters_player_vision := (
+		first_patrol_point.distance_to(player.global_position) <= float(bandit.get("view_distance"))
+		or second_patrol_point.distance_to(player.global_position) <= float(bandit.get("view_distance"))
+	)
 	if not patrol_enters_player_vision:
 		_fail("The initial patrol route should bring the bandit within the player's starting-area vision range.")
 		return
