@@ -11,10 +11,15 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          ref: main
+      - name: Download source archive
+        run: |
+          curl -L --fail --retry 3 \
+            -o source.zip \
+            https://codeload.github.com/probkazxc-oss/STALKER-2D/zip/refs/heads/main
+          unzip -q source.zip
+          shopt -s dotglob
+          mv STALKER-2D-main/* .
+          rmdir STALKER-2D-main
 
       - name: Download Godot 4.8
         run: |
