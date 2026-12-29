@@ -52,8 +52,8 @@ func _run_tests() -> void:
 	if bandit.get_script() == null or not bandit.has_method("can_see_player"):
 		_fail("Bandit AI script did not load.")
 		return
-	if not bandit.is_in_group("bandits"):
-		_fail("Bandit must register in the bandits group.")
+	if not bandit.is_in_group("bandits") or get_nodes_in_group("bandits").size() != 1:
+		_fail("Exactly one active bandit must register in the bandits group.")
 		return
 
 	if get_nodes_in_group("world_bounds").size() != 4:
@@ -162,7 +162,21 @@ func _run_tests() -> void:
 		_fail("Search timer must not expire before the bandit reaches the last known position.")
 		return
 
-	print("SURVIVAL_AND_BANDIT_TESTS_PASSED: health, respawn, collisions, sight, wall occlusion, suspicion, chase and search.")
+	# Footsteps can be heard through a wall, but the bandit receives only the noise position.
+	bandit.global_position = Vector2(141.0, 50.0)
+	player.global_position = Vector2(141.0, 110.0)
+	bandit.set("state", 0)
+	await physics_frame
+	if bool(bandit.call("can_see_player")):
+		_fail("A solid wall must still block vision during a noise investigation.")
+		return
+	player.call("_emit_footstep_noise")
+	bandit.call("_update_ai", 0.12)
+	if int(bandit.get("state")) != 1:
+		_fail("Player footsteps should place a nearby patrolling bandit into SUSPICIOUS.")
+		return
+
+	print("SURVIVAL_AND_BANDIT_TESTS_PASSED: health, respawn, collisions, sight, wall occlusion, suspicion, chase memory, search and footsteps.")
 	quit(0)
 
 func _validate_script_source(script_path: String) -> bool:
