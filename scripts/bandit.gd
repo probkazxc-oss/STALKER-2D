@@ -82,6 +82,8 @@ func notify_noise(noise_position: Vector2, loudness: float = 1.0) -> void:
 	_noise_pending = true
 
 func _update_ai(delta: float) -> void:
+	if state != State.PATROL:
+		_noise_pending = false
 	var sees_player := can_see_player()
 	if sees_player:
 		last_known_player_position = _player.global_position
