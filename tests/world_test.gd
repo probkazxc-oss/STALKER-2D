@@ -1,10 +1,20 @@
 extends SceneTree
-## Headless regression checks for the first location's collision and camera setup.
+## Headless regression checks for the first location's scripts, collision and camera setup.
+
+const SCRIPT_PATHS := [
+	"res://scripts/player.gd",
+	"res://scripts/world.gd",
+	"res://scripts/touch_joystick.gd"
+]
 
 func _initialize() -> void:
 	call_deferred("_run_tests")
 
 func _run_tests() -> void:
+	for script_path in SCRIPT_PATHS:
+		if not _validate_script_source(script_path):
+			return
+
 	var packed_scene := load("res://scenes/main.tscn") as PackedScene
 	if packed_scene == null:
 		_fail("Main scene could not be loaded.")
@@ -21,8 +31,6 @@ func _run_tests() -> void:
 		_fail("World, Player or Joystick node is missing.")
 		return
 
-	# A scene can instantiate even if one of its attached GDScript files failed to parse.
-	# Check the controllers explicitly so parser errors cannot produce a false green test.
 	if world.get_script() == null or not world.has_method("_draw"):
 		_fail("World controller script did not load.")
 		return
@@ -57,29 +65,40 @@ func _run_tests() -> void:
 		_fail("Camera maximum limits do not match the map size.")
 		return
 
-	# The outer map edge must stop the player.
 	player.global_position = Vector2(16.0, 135.0)
 	await physics_frame
 	if not player.test_move(player.global_transform, Vector2(-24.0, 0.0)):
 		_fail("Player can move through the western map boundary.")
 		return
 
-	# The northern ruin wall must block movement.
 	player.global_position = Vector2(141.0, 60.0)
 	await physics_frame
 	if not player.test_move(player.global_transform, Vector2(0.0, 30.0)):
 		_fail("Player can move through a ruin wall.")
 		return
 
-	# The southern doorway must remain wide enough to enter.
 	player.global_position = Vector2(141.0, 145.0)
 	await physics_frame
 	if player.test_move(player.global_transform, Vector2(0.0, 20.0)):
 		_fail("The ruin doorway is blocked by collision.")
 		return
 
-	print("WORLD_TESTS_PASSED: scripts, boundaries, ruin walls, doorway, debris and camera limits.")
+	print("WORLD_TESTS_PASSED: script compilation, boundaries, ruin walls, doorway, debris and camera limits.")
 	quit(0)
+
+func _validate_script_source(script_path: String) -> bool:
+	var source := FileAccess.get_file_as_string(script_path)
+	if source.is_empty():
+		_fail("Could not read script: " + script_path)
+		return false
+
+	var script := GDScript.new()
+	script.source_code = source
+	var parse_result: Error = script.reload()
+	if parse_result != OK:
+		_fail("GDScript compilation failed for " + script_path + ": " + error_string(parse_result))
+		return false
+	return true
 
 func _fail(message: String) -> void:
 	push_error("WORLD_TEST_FAILED: " + message)
