@@ -90,7 +90,9 @@ func _update_ai(delta: float) -> void:
 	match state:
 		State.PATROL:
 			if sees_player:
-				_set_state(State.CHASE)
+				last_known_player_position = _player.global_position
+				_state_timer = 0.48
+				_set_state(State.SUSPICIOUS)
 			elif _noise_pending:
 				_noise_pending = false
 				last_known_player_position = _noise_position
@@ -118,7 +120,7 @@ func _update_ai(delta: float) -> void:
 		State.SEARCH:
 			if sees_player:
 				_set_state(State.CHASE)
-			else:
+			elif global_position.distance_to(last_known_player_position) <= 10.0:
 				_state_timer -= delta
 				if _state_timer <= 0.0:
 					_set_state(State.RETURN)
