@@ -14,4 +14,4 @@
 
 Debug APK собирается отдельным GitHub Actions workflow **Android APK build**. Он запускается вручную из Actions или автоматически для коммита, в сообщении которого есть `[build-apk]`. Обычные коммиты с изменениями игры не создают APK.
 
-APK артефакт доступен в успешном запуске workflow в течение 14 дней.
+APK артефакт доступен в успешном запуске workflow в течение 14 дней. Для Android включён импорт ETC2/ASTC; Min/Target SDK берутся из Godot export template при отключённой Gradle-сборке.
