@@ -24,10 +24,12 @@ func _run_tests() -> void:
 	if player == null or bandit == null:
 		_fail("Player or Bandit node is missing from the main scene.")
 		return
+	bandit.set_physics_process(false)
 
 	bandit.global_position = Vector2(320.0, 135.0)
 	player.global_position = Vector2(260.0, 135.0)
 	bandit.set("facing_direction", Vector2.LEFT)
+	await physics_frame
 	if not bool(bandit.call("can_see_player")):
 		_fail("Bandit should see a nearby player in its forward field of view.")
 		return
@@ -41,6 +43,7 @@ func _run_tests() -> void:
 	bandit.global_position = Vector2(100.0, 130.0)
 	player.global_position = Vector2(100.0, 170.0)
 	bandit.set("facing_direction", Vector2.DOWN)
+	await physics_frame
 	if bool(bandit.call("can_see_player")):
 		_fail("A solid ruin wall must block line of sight.")
 		return
@@ -48,6 +51,7 @@ func _run_tests() -> void:
 	# An open doorway must preserve visibility through the same wall line.
 	bandit.global_position = Vector2(141.0, 130.0)
 	player.global_position = Vector2(141.0, 170.0)
+	await physics_frame
 	if not bool(bandit.call("can_see_player")):
 		_fail("The open ruin doorway should not block line of sight.")
 		return
@@ -56,6 +60,7 @@ func _run_tests() -> void:
 	bandit.global_position = Vector2(320.0, 135.0)
 	player.global_position = Vector2(260.0, 135.0)
 	bandit.set("facing_direction", Vector2.LEFT)
+	await physics_frame
 	bandit.call("_update_ai", 0.12)
 	if int(bandit.get("state")) != 3:
 		_fail("Seeing the player must transition the bandit to CHASE.")
@@ -63,6 +68,7 @@ func _run_tests() -> void:
 
 	bandit.global_position = Vector2(100.0, 130.0)
 	player.global_position = Vector2(100.0, 170.0)
+	await physics_frame
 	bandit.call("_update_ai", 2.5)
 	if int(bandit.get("state")) != 4:
 		_fail("Losing sight longer than the grace period must transition to SEARCH.")
@@ -75,6 +81,7 @@ func _run_tests() -> void:
 	# Noise should create suspicion, then investigation, without omniscient pursuit.
 	bandit.global_position = Vector2(320.0, 135.0)
 	player.global_position = Vector2(700.0, 135.0)
+	await physics_frame
 	bandit.call("notify_noise", Vector2(350.0, 135.0), 0.8)
 	bandit.call("_set_state", 0)
 	bandit.call("_update_ai", 0.12)
