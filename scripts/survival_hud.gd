@@ -8,7 +8,7 @@ func _ready() -> void:
 	if _health == null:
 		push_warning("Survival HUD could not find Player/Health.")
 		return
-	_health.health_changed.connect(_on_health_changed)
+	_health.connect("health_changed", Callable(self, "_on_health_changed"))
 	queue_redraw()
 
 func _on_health_changed(_current_health: int, _maximum_health: int) -> void:
@@ -21,8 +21,8 @@ func _draw() -> void:
 	var current_health := 100
 	var maximum_health := 100
 	if _health != null:
-		current_health = int(_health.current_health)
-		maximum_health = int(_health.maximum_health)
+		current_health = int(_health.get("current_health"))
+		maximum_health = int(_health.get("maximum_health"))
 
 	var ratio := clampf(float(current_health) / float(maximum_health), 0.0, 1.0)
 	var bar_color := Color(0.55, 0.68, 0.35, 1.0)
