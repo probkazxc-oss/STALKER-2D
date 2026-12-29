@@ -1,10 +1,12 @@
 extends SceneTree
-## Headless regression checks for the first location's scripts, collision and camera setup.
+## Headless regression checks for world collision, player survival state and HUD wiring.
 
 const SCRIPT_PATHS := [
 	"res://scripts/player.gd",
 	"res://scripts/world.gd",
-	"res://scripts/touch_joystick.gd"
+	"res://scripts/touch_joystick.gd",
+	"res://scripts/health.gd",
+	"res://scripts/survival_hud.gd"
 ]
 
 func _initialize() -> void:
@@ -27,8 +29,10 @@ func _run_tests() -> void:
 	var world := scene.get_node_or_null("World") as Node2D
 	var player := scene.get_node_or_null("Player") as CharacterBody2D
 	var joystick := scene.get_node_or_null("HUD/Joystick") as Control
-	if world == null or player == null or joystick == null:
-		_fail("World, Player or Joystick node is missing.")
+	var health := scene.get_node_or_null("Player/Health")
+	var survival_hud := scene.get_node_or_null("HUD/SurvivalHUD")
+	if world == null or player == null or joystick == null or health == null or survival_hud == null:
+		_fail("World, Player, Health, SurvivalHUD or Joystick node is missing.")
 		return
 
 	if world.get_script() == null or not world.has_method("_draw"):
@@ -39,6 +43,9 @@ func _run_tests() -> void:
 		return
 	if joystick.get_script() == null or not joystick.has_method("get_output"):
 		_fail("Touch joystick script did not load.")
+		return
+	if survival_hud.get_script() == null or not survival_hud.has_method("_draw"):
+		_fail("Survival HUD script did not load.")
 		return
 
 	if get_nodes_in_group("world_bounds").size() != 4:
@@ -65,6 +72,36 @@ func _run_tests() -> void:
 		_fail("Camera maximum limits do not match the map size.")
 		return
 
+	if int(health.current_health) != 100 or int(health.maximum_health) != 100:
+		_fail("Player health must initialize at 100/100.")
+		return
+	if not player.apply_damage(25) or int(health.current_health) != 75:
+		_fail("Player damage did not reduce health from 100 to 75.")
+		return
+	if not player.heal(10) or int(health.current_health) != 85:
+		_fail("Healing did not restore 10 health.")
+		return
+	if not player.heal(500) or int(health.current_health) != 100:
+		_fail("Healing must clamp health to its maximum.")
+		return
+	if player.heal(1):
+		_fail("Healing at full health should not change state.")
+		return
+	if not player.apply_damage(100) or int(health.current_health) != 0:
+		_fail("Lethal damage did not reduce health to zero.")
+		return
+	if player.is_physics_processing():
+		_fail("Player movement must stop on death.")
+		return
+	if player.apply_damage(1) or player.heal(1):
+		_fail("A dead player must not receive damage or healing before respawn.")
+		return
+
+	player.respawn(Vector2(240.0, 135.0))
+	if int(health.current_health) != 100 or not player.is_physics_processing():
+		_fail("Respawn must restore full health and re-enable movement.")
+		return
+
 	player.global_position = Vector2(16.0, 135.0)
 	await physics_frame
 	if not player.test_move(player.global_transform, Vector2(-24.0, 0.0)):
@@ -83,7 +120,7 @@ func _run_tests() -> void:
 		_fail("The ruin doorway is blocked by collision.")
 		return
 
-	print("WORLD_TESTS_PASSED: script compilation, boundaries, ruin walls, doorway, debris and camera limits.")
+	print("SURVIVAL_TESTS_PASSED: health, damage, healing, death, respawn, HUD, boundaries, ruin walls and doorway.")
 	quit(0)
 
 func _validate_script_source(script_path: String) -> bool:
@@ -101,5 +138,5 @@ func _validate_script_source(script_path: String) -> bool:
 	return true
 
 func _fail(message: String) -> void:
-	push_error("WORLD_TEST_FAILED: " + message)
+	push_error("SURVIVAL_TEST_FAILED: " + message)
 	quit(1)
