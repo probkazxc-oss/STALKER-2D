@@ -7,7 +7,9 @@ const SCRIPT_PATHS := [
 	"res://scripts/touch_joystick.gd",
 	"res://scripts/health.gd",
 	"res://scripts/survival_hud.gd",
-	"res://scripts/bandit.gd"
+	"res://scripts/bandit.gd",
+	"res://scripts/fire_button.gd",
+	"res://scripts/projectile.gd"
 ]
 
 func _initialize() -> void:
@@ -33,8 +35,9 @@ func _run_tests() -> void:
 	var health := scene.get_node_or_null("Player/Health")
 	var survival_hud := scene.get_node_or_null("HUD/SurvivalHUD")
 	var bandit := scene.get_node_or_null("Bandit") as CharacterBody2D
-	if world == null or player == null or joystick == null or health == null or survival_hud == null or bandit == null:
-		_fail("World, Player, Health, SurvivalHUD, Joystick or Bandit node is missing.")
+	var fire_button := scene.get_node_or_null("HUD/FireButton") as Control
+	if world == null or player == null or joystick == null or health == null or survival_hud == null or bandit == null or fire_button == null:
+		_fail("World, Player, Health, SurvivalHUD, Joystick, Bandit or FireButton node is missing.")
 		return
 
 	if world.get_script() == null or not world.has_method("_draw"):
@@ -54,6 +57,12 @@ func _run_tests() -> void:
 		return
 	if not bandit.is_in_group("bandits") or get_nodes_in_group("bandits").size() != 1:
 		_fail("Exactly one active bandit must register in the bandits group.")
+		return
+	if not fire_button.has_signal("fired"):
+		_fail("Fire button must expose a fired signal.")
+		return
+	if int(player.get("collision_layer")) != 4 or int(bandit.get("collision_layer")) != 2:
+		_fail("Player and bandit must use separate collision layers for safe projectile filtering.")
 		return
 
 	if get_nodes_in_group("world_bounds").size() != 4:
