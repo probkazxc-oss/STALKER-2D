@@ -5,6 +5,9 @@ extends CharacterBody2D
 
 const FACING_STEP := PI / 4.0
 var _facing := Vector2.RIGHT
+var _footstep_timer := 0.0
+const FOOTSTEP_INTERVAL := 0.72
+const FOOTSTEP_LOUDNESS := 0.35
 @onready var _joystick: Control = get_node_or_null("../HUD/Joystick")
 @onready var _health: Node = get_node_or_null("Health")
 
@@ -12,7 +15,7 @@ func _ready() -> void:
 	if _health != null:
 		_health.connect("died", Callable(self, "_on_health_depleted"))
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	var direction := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 	if _joystick != null and _joystick.has_method("get_output"):
 		var touch_direction: Vector2 = _joystick.get_output()
@@ -28,6 +31,19 @@ func _physics_process(_delta: float) -> void:
 
 	velocity = direction.normalized() * move_speed
 	move_and_slide()
+
+	if direction.length() > 0.12:
+		_footstep_timer += delta
+		if _footstep_timer >= FOOTSTEP_INTERVAL:
+			_footstep_timer = 0.0
+			_emit_footstep_noise()
+	else:
+		_footstep_timer = 0.0
+
+func _emit_footstep_noise() -> void:
+	for bandit in get_tree().get_nodes_in_group("bandits"):
+		if is_instance_valid(bandit) and bandit.has_method("notify_noise"):
+			bandit.call("notify_noise", global_position, FOOTSTEP_LOUDNESS)
 
 func apply_damage(amount: int) -> bool:
 	if _health == null:
