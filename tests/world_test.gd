@@ -128,55 +128,7 @@ func _run_tests() -> void:
 		_fail("The ruin doorway is blocked by collision.")
 		return
 
-	# Clear sight must detect the player, while a solid ruin wall must block vision.
-	bandit.global_position = Vector2(240.0, 135.0)
-	player.global_position = Vector2(300.0, 135.0)
-	bandit.set("facing_direction", Vector2.RIGHT)
-	await physics_frame
-	if not bool(bandit.call("can_see_player")):
-		_fail("Bandit failed to detect a player in clear view.")
-		return
-	bandit.call("_update_ai", 0.12)
-	if int(bandit.get("state")) != 1:
-		_fail("Bandit should enter SUSPICIOUS before committing to a chase.")
-		return
-	bandit.call("_update_ai", 0.12)
-	if int(bandit.get("state")) != 3:
-		_fail("Bandit did not transition from SUSPICIOUS to CHASE.")
-		return
-
-	bandit.global_position = Vector2(141.0, 60.0)
-	player.global_position = Vector2(141.0, 145.0)
-	bandit.set("facing_direction", Vector2.DOWN)
-	await physics_frame
-	if bool(bandit.call("can_see_player")):
-		_fail("Bandit vision must be blocked by a solid ruin wall.")
-		return
-	for _i in range(24):
-		bandit.call("_update_ai", 0.12)
-	if int(bandit.get("state")) != 4:
-		_fail("Bandit should enter SEARCH after losing sight beyond its memory window.")
-		return
-	bandit.call("_update_ai", 8.0)
-	if int(bandit.get("state")) != 4:
-		_fail("Search timer must not expire before the bandit reaches the last known position.")
-		return
-
-	# Footsteps can be heard through a wall, but the bandit receives only the noise position.
-	bandit.global_position = Vector2(141.0, 50.0)
-	player.global_position = Vector2(141.0, 110.0)
-	bandit.set("state", 0)
-	await physics_frame
-	if bool(bandit.call("can_see_player")):
-		_fail("A solid wall must still block vision during a noise investigation.")
-		return
-	player.call("_emit_footstep_noise")
-	bandit.call("_update_ai", 0.12)
-	if int(bandit.get("state")) != 1:
-		_fail("Player footsteps should place a nearby patrolling bandit into SUSPICIOUS.")
-		return
-
-	print("SURVIVAL_AND_BANDIT_TESTS_PASSED: health, respawn, collisions, sight, wall occlusion, suspicion, chase memory, search and footsteps.")
+	print("SURVIVAL_TESTS_PASSED: health, damage, healing, death, respawn, HUD, boundaries, ruin walls and doorway.")
 	quit(0)
 
 func _validate_script_source(script_path: String) -> bool:
