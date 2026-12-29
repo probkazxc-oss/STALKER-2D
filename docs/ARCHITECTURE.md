@@ -8,16 +8,16 @@
 - GL Compatibility renderer for broad mobile device support.
 - Pixel-aligned art direction; avoid smoothing and sub-pixel sprite movement.
 
-## Current prototype
+## Current playable foundation
 
-The first slice is intentionally small:
-- A deterministic placeholder Zone environment.
-- A controllable player character.
-- Keyboard controls for editor testing.
-- A virtual joystick for touch-screen testing.
-- A camera following the player.
+- A deterministic code-drawn Zone location with a damaged service road.
+- A controllable player character, keyboard input for editor testing and a virtual touch joystick.
+- Camera limits aligned to the 960x540 world.
+- Physical world boundaries, solid debris and three enterable ruins with doorway gaps.
+- Static collision is created once when the world enters the scene tree.
+- Ground detail is sparse and deterministic; the world is drawn by one CanvasItem instead of thousands of individual scene nodes.
 
-The current environment and character are code-drawn placeholders, not final production art. They exist to validate scene scale, movement feel, camera behavior and touch input before creating sprite sheets.
+The environment and character are still original code-drawn placeholders, not final production sprite sheets. They validate scale, collision, camera behavior, input and the first location layout before dedicated art production.
 
 ## Planned architecture
 
@@ -32,8 +32,8 @@ Systems should communicate through small, explicit interfaces or Godot signals. 
 
 ## Milestones
 
-1. Foundation: project opens, player moves on desktop and touch joystick responds.
-2. First location: collision, walls, enterable spaces, camera bounds and a coherent tile set.
+1. Foundation: project import, main-scene startup, player movement and touch joystick. Desktop/device input still needs manual verification.
+2. First location: collision boundaries, ruin walls and doorways, solid debris, deterministic ground details and camera limits. Automated headless regression tests cover collision counts, map boundaries, wall blocking and doorway access.
 3. Survival loop: health, ammunition, inventory, loot containers and save/load.
 4. Combat: weapons, projectiles/hitscan, enemy AI and damage feedback.
 5. Zone systems: anomalies, artifacts, radiation, mutants, weather and day/night.
@@ -45,6 +45,7 @@ Systems should communicate through small, explicit interfaces or Godot signals. 
 
 - Every milestone must have a reproducible test.
 - A successful editor import is not the same as an Android APK build.
+- A headless collision test is not a substitute for checking movement and rendering on a physical Android device.
 - An APK build is not the same as a successful on-device test.
 - Local co-op is not considered complete until two physical devices complete a real session.
 - Do not use proprietary S.T.A.L.K.E.R. game assets; create original assets with a compatible atmosphere.
