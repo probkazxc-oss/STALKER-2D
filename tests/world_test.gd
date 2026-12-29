@@ -32,8 +32,9 @@ func _run_tests() -> void:
 	var joystick := scene.get_node_or_null("HUD/Joystick") as Control
 	var health := scene.get_node_or_null("Player/Health")
 	var survival_hud := scene.get_node_or_null("HUD/SurvivalHUD")
-	if world == null or player == null or joystick == null or health == null or survival_hud == null:
-		_fail("World, Player, Health, SurvivalHUD or Joystick node is missing.")
+	var bandit := scene.get_node_or_null("Bandit") as CharacterBody2D
+	if world == null or player == null or joystick == null or health == null or survival_hud == null or bandit == null:
+		_fail("World, Player, Health, SurvivalHUD, Joystick or Bandit node is missing.")
 		return
 
 	if world.get_script() == null or not world.has_method("_draw"):
@@ -47,6 +48,12 @@ func _run_tests() -> void:
 		return
 	if survival_hud.get_script() == null or not survival_hud.has_method("_draw"):
 		_fail("Survival HUD script did not load.")
+		return
+	if bandit.get_script() == null or not bandit.has_method("can_see_player"):
+		_fail("Bandit AI script did not load.")
+		return
+	if not bandit.is_in_group("bandits"):
+		_fail("Bandit must register in the bandits group.")
 		return
 
 	if get_nodes_in_group("world_bounds").size() != 4:
@@ -121,7 +128,41 @@ func _run_tests() -> void:
 		_fail("The ruin doorway is blocked by collision.")
 		return
 
-	print("SURVIVAL_TESTS_PASSED: health, damage, healing, death, respawn, HUD, boundaries, ruin walls and doorway.")
+	# Clear sight must detect the player, while a solid ruin wall must block vision.
+	bandit.global_position = Vector2(240.0, 135.0)
+	player.global_position = Vector2(300.0, 135.0)
+	bandit.set("facing_direction", Vector2.RIGHT)
+	await physics_frame
+	if not bool(bandit.call("can_see_player")):
+		_fail("Bandit failed to detect a player in clear view.")
+		return
+	bandit.call("_update_ai", 0.12)
+	if int(bandit.get("state")) != 1:
+		_fail("Bandit should enter SUSPICIOUS before committing to a chase.")
+		return
+	bandit.call("_update_ai", 0.12)
+	if int(bandit.get("state")) != 3:
+		_fail("Bandit did not transition from SUSPICIOUS to CHASE.")
+		return
+
+	bandit.global_position = Vector2(141.0, 60.0)
+	player.global_position = Vector2(141.0, 145.0)
+	bandit.set("facing_direction", Vector2.DOWN)
+	await physics_frame
+	if bool(bandit.call("can_see_player")):
+		_fail("Bandit vision must be blocked by a solid ruin wall.")
+		return
+	for _i in range(24):
+		bandit.call("_update_ai", 0.12)
+	if int(bandit.get("state")) != 4:
+		_fail("Bandit should enter SEARCH after losing sight beyond its memory window.")
+		return
+	bandit.call("_update_ai", 8.0)
+	if int(bandit.get("state")) != 4:
+		_fail("Search timer must not expire before the bandit reaches the last known position.")
+		return
+
+	print("SURVIVAL_AND_BANDIT_TESTS_PASSED: health, respawn, collisions, sight, wall occlusion, suspicion, chase and search.")
 	quit(0)
 
 func _validate_script_source(script_path: String) -> bool:
