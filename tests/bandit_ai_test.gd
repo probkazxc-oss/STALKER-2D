@@ -76,8 +76,12 @@ func _run_tests() -> void:
 	bandit.set("facing_direction", Vector2.LEFT)
 	await physics_frame
 	bandit.call("_update_ai", 0.12)
+	if int(bandit.get("state")) != 1:
+		_fail("Seeing the player should first make the bandit SUSPICIOUS.")
+		return
+	bandit.call("_update_ai", 0.12)
 	if int(bandit.get("state")) != 3:
-		_fail("Seeing the player must transition the bandit to CHASE.")
+		_fail("Confirmed visibility must transition the bandit from SUSPICIOUS to CHASE.")
 		return
 
 	bandit.global_position = Vector2(100.0, 130.0)
@@ -87,9 +91,11 @@ func _run_tests() -> void:
 	if int(bandit.get("state")) != 4:
 		_fail("Losing sight longer than the grace period must transition to SEARCH.")
 		return
+	var last_known: Vector2 = bandit.get("last_known_player_position")
+	bandit.global_position = last_known
 	bandit.call("_update_ai", 5.0)
 	if int(bandit.get("state")) != 5:
-		_fail("An expired search must transition to RETURN.")
+		_fail("A completed search at the last known position must transition to RETURN.")
 		return
 
 	# Noise should create suspicion, then investigation, without omniscient pursuit.
@@ -107,7 +113,21 @@ func _run_tests() -> void:
 		_fail("A suspicious bandit should investigate the noise source.")
 		return
 
-	print("BANDIT_AI_TESTS_PASSED: field of view, wall occlusion, doorway visibility, chase, search, return and noise investigation.")
+	# Footsteps can be heard through a wall, but the wall still blocks visual detection.
+	bandit.global_position = Vector2(141.0, 50.0)
+	player.global_position = Vector2(141.0, 110.0)
+	bandit.set("state", 0)
+	await physics_frame
+	if bool(bandit.call("can_see_player")):
+		_fail("A wall must block vision even when the player is close enough to be heard.")
+		return
+	player.call("_emit_footstep_noise")
+	bandit.call("_update_ai", 0.12)
+	if int(bandit.get("state")) != 1:
+		_fail("Player footstep noise should alert a nearby patrolling bandit.")
+		return
+
+	print("BANDIT_AI_TESTS_PASSED: patrol, field of view, wall occlusion, doorway visibility, suspicion, chase, bounded search, return, noise and footsteps.")
 	quit(0)
 
 func _fail(message: String) -> void:
