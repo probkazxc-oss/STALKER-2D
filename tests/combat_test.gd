@@ -38,6 +38,9 @@ func _run_tests() -> void:
 	if not bool(player.call("fire_weapon")):
 		_fail("Player weapon did not fire.")
 		return
+	if bool(player.call("fire_weapon")):
+		_fail("Player weapon cooldown must prevent an immediate second shot.")
+		return
 	for _i in range(24):
 		await physics_frame
 	if int(bandit_health.get("current_health")) != 75:
@@ -66,13 +69,23 @@ func _run_tests() -> void:
 	bandit.global_position = Vector2(320.0, 300.0)
 	player.global_position = Vector2(400.0, 300.0)
 	bandit.set("facing_direction", Vector2.RIGHT)
-	bandit.set("_attack_cooldown_remaining", 0.0)
+	bandit.set("_noise_pending", false)
+	bandit.call("_set_state", 0)
 	await physics_frame
-	bandit.call("_try_attack_player")
-	if int(player_health.get("current_health")) != 92:
-		_fail("A bandit shot should deal 8 damage to the player.")
+	bandit.call("_update_ai", 0.12)
+	if int(bandit.get("state")) != 1:
+		_fail("Bandit should become suspicious when it sees the player.")
 		return
-	bandit.call("_try_attack_player")
+	bandit.call("_update_ai", 0.12)
+	if int(bandit.get("state")) != 3:
+		_fail("Bandit should enter CHASE after confirming the player.")
+		return
+	bandit.set("_attack_cooldown_remaining", 0.0)
+	bandit.call("_move_toward_current_goal", 0.016)
+	if int(player_health.get("current_health")) != 92:
+		_fail("A chasing bandit in clear range should return fire for 8 damage.")
+		return
+	bandit.call("_move_toward_current_goal", 0.016)
 	if int(player_health.get("current_health")) != 92:
 		_fail("Bandit attack cooldown should prevent an immediate second hit.")
 		return
