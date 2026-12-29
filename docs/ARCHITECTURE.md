@@ -23,6 +23,8 @@
 - Bandit vision uses range, field-of-view angle and a physics ray, so solid walls block sight while doorways remain visible.
 - Lost targets are remembered only at their last seen position. After a grace period the bandit searches that location, then returns to its patrol route.
 - Noise can be reported through `notify_noise(position, loudness)`; nearby bandits become suspicious and investigate the source.
+- Player footsteps emit low-intensity noise every 0.72 seconds while moving. Walls block sight but do not block sound, so hiding nearby still requires attention to movement noise.
+- The search timer starts only after the bandit reaches the last known position; it then searches briefly before returning to patrol.
 - AI perception is sampled every 0.12 seconds; movement remains physics-driven. Local steering probes help avoid nearby solid obstacles without a navigation server.
 
 The environment and characters are still original code-drawn placeholders, not final production sprite sheets.
