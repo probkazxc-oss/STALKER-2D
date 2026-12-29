@@ -6,7 +6,8 @@ const SCRIPT_PATHS := [
 	"res://scripts/world.gd",
 	"res://scripts/touch_joystick.gd",
 	"res://scripts/health.gd",
-	"res://scripts/survival_hud.gd"
+	"res://scripts/survival_hud.gd",
+	"res://scripts/bandit.gd"
 ]
 
 func _initialize() -> void:
