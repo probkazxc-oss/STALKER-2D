@@ -16,8 +16,21 @@ func _run_tests() -> void:
 
 	var world := scene.get_node_or_null("World") as Node2D
 	var player := scene.get_node_or_null("Player") as CharacterBody2D
-	if world == null or player == null:
-		_fail("World or Player node is missing.")
+	var joystick := scene.get_node_or_null("HUD/Joystick") as Control
+	if world == null or player == null or joystick == null:
+		_fail("World, Player or Joystick node is missing.")
+		return
+
+	# A scene can instantiate even if one of its attached GDScript files failed to parse.
+	# Check the controllers explicitly so parser errors cannot produce a false green test.
+	if world.get_script() == null or not world.has_method("_draw"):
+		_fail("World controller script did not load.")
+		return
+	if player.get_script() == null or not player.has_method("_physics_process"):
+		_fail("Player controller script did not load.")
+		return
+	if joystick.get_script() == null or not joystick.has_method("get_output"):
+		_fail("Touch joystick script did not load.")
 		return
 
 	if get_nodes_in_group("world_bounds").size() != 4:
@@ -65,7 +78,7 @@ func _run_tests() -> void:
 		_fail("The ruin doorway is blocked by collision.")
 		return
 
-	print("WORLD_TESTS_PASSED: boundaries, ruin walls, doorway, debris and camera limits.")
+	print("WORLD_TESTS_PASSED: scripts, boundaries, ruin walls, doorway, debris and camera limits.")
 	quit(0)
 
 func _fail(message: String) -> void:

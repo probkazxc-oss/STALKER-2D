@@ -15,7 +15,7 @@ func _physics_process(_delta: float) -> void:
 			direction = touch_direction
 
 	if direction.length_squared() > 0.01:
-		var angle := round(direction.angle() / FACING_STEP) * FACING_STEP
+		var angle: float = roundf(direction.angle() / FACING_STEP) * FACING_STEP
 		var next_facing := Vector2.RIGHT.rotated(angle)
 		if not next_facing.is_equal_approx(_facing):
 			_facing = next_facing
