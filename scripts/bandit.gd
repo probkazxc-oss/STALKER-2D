@@ -82,8 +82,8 @@ func notify_noise(noise_position: Vector2, loudness: float = 1.0) -> void:
 	_noise_pending = true
 
 func _update_ai(delta: float) -> void:
-	if state != State.PATROL:
-		_noise_pending = false
+	var heard_noise := _noise_pending
+	_noise_pending = false
 	var sees_player := can_see_player()
 	if sees_player:
 		last_known_player_position = _player.global_position
@@ -92,17 +92,18 @@ func _update_ai(delta: float) -> void:
 	match state:
 		State.PATROL:
 			if sees_player:
-				last_known_player_position = _player.global_position
 				_state_timer = 0.48
 				_set_state(State.SUSPICIOUS)
-			elif _noise_pending:
-				_noise_pending = false
+			elif heard_noise:
 				last_known_player_position = _noise_position
 				_state_timer = 0.65
 				_set_state(State.SUSPICIOUS)
 		State.SUSPICIOUS:
 			if sees_player:
 				_set_state(State.CHASE)
+			elif heard_noise:
+				last_known_player_position = _noise_position
+				_state_timer = 0.65
 			else:
 				_state_timer -= delta
 				if _state_timer <= 0.0:
@@ -110,11 +111,18 @@ func _update_ai(delta: float) -> void:
 		State.INVESTIGATE:
 			if sees_player:
 				_set_state(State.CHASE)
+			elif heard_noise:
+				last_known_player_position = _noise_position
+				_state_timer = 0.65
+				_set_state(State.SUSPICIOUS)
 			elif global_position.distance_to(last_known_player_position) <= 10.0:
 				_state_timer = search_seconds
 				_set_state(State.SEARCH)
 		State.CHASE:
-			if not sees_player:
+			if not sees_player and heard_noise:
+				last_known_player_position = _noise_position
+				_lost_sight_timer = 0.0
+			elif not sees_player:
 				_lost_sight_timer += delta
 				if _lost_sight_timer >= lose_sight_seconds:
 					_state_timer = search_seconds
@@ -122,6 +130,10 @@ func _update_ai(delta: float) -> void:
 		State.SEARCH:
 			if sees_player:
 				_set_state(State.CHASE)
+			elif heard_noise:
+				last_known_player_position = _noise_position
+				_state_timer = 0.65
+				_set_state(State.SUSPICIOUS)
 			elif global_position.distance_to(last_known_player_position) <= 10.0:
 				_state_timer -= delta
 				if _state_timer <= 0.0:
@@ -129,6 +141,10 @@ func _update_ai(delta: float) -> void:
 		State.RETURN:
 			if sees_player:
 				_set_state(State.CHASE)
+			elif heard_noise:
+				last_known_player_position = _noise_position
+				_state_timer = 0.65
+				_set_state(State.SUSPICIOUS)
 			elif global_position.distance_to(_get_patrol_target()) <= 12.0:
 				_set_state(State.PATROL)
 
