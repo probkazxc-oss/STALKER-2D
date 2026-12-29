@@ -40,5 +40,5 @@ jobs:
       - name: Run world collision and survival regression tests
         run: godot/Godot_v4.8-stable_linux.x86_64 --headless --path . --script res://tests/world_test.gd
 
-      - name: Run final bandit AI and patrol regression suite
+      - name: Run final bandit patrol and physics regression suite
         run: godot/Godot_v4.8-stable_linux.x86_64 --headless --path . --script res://tests/bandit_ai_test.gd
