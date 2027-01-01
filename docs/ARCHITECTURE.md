@@ -12,7 +12,7 @@
 
 - Deterministic code-drawn Zone location with a damaged service road.
 - Controllable player, keyboard input for editor testing and virtual touch joystick.
-- Independent right-thumb aim control; movement and firing can use different directions.
+- Tap-to-target combat: touch a bandit on the screen to aim at it and fire one round; repeated taps respect the weapon cooldown.
 - Camera limits aligned to the 960x540 world.
 - Physical world boundaries, solid debris and three enterable ruins with doorway gaps.
 - Static collision is created once when the world enters the scene tree.
@@ -26,7 +26,9 @@
 - Noise can be reported through `notify_noise(position, loudness)`; nearby bandits become suspicious and investigate the source.
 - Player footsteps emit low-intensity noise every 0.72 seconds while moving. Gunfire emits a high-loudness noise event that nearby bandits can investigate.
 - Player firing uses physical Area2D projectiles. Projectiles collide with world geometry and bandits, but not the player.
-- The player has a 12-round magazine, 48 reserve rounds, timed reload, reload touch control and an ammo HUD.
+- The player has a 12-round magazine, 48 starting reserve rounds (120-round reserve cap), timed reload, reload touch control and an ammo HUD.
+- Selected enemies show a target reticle; tapping empty ground clears the target. Projectiles remain physical and are blocked by world geometry.
+- Defeated bandits drop a small ammunition bundle. The player collects it by walking over it; pickups respect the reserve ammo cap.
 - Muzzle flashes and impact sparks are drawn procedurally; bandits flash when hit and attempt to reach nearby positions occluded by world geometry.
 - The bandit has its own health component, displays a compact health bar, returns fire only with a clear ray to the player, and is removed after lethal damage.
 - Player and bandit attacks use separate collision layers; walls block projectile hits and enemy return fire.
@@ -49,10 +51,11 @@ The environment and characters are still original code-drawn placeholders, not f
 2. First location: collision boundaries, ruin walls and doorways, solid debris, deterministic ground details and camera limits.
 3. Survival loop, stage 1: health component, damage/healing API, death state, respawn hook and health HUD.
 4. Enemy awareness: patrol, field-of-view and wall occlusion, noise investigation, finite pursuit, search and return. Automated tests cover visibility, wall/doorway occlusion and state transitions.
-5. Combat, stage 1: independent mobile aim, magazine and reserve ammo, reload, touch fire/reload controls, physical projectiles, hit feedback, local cover seeking, bandit health and line-of-sight return fire. Automated tests cover aim, ammo transfer, reload, damage, cover and death.
-6. Zone systems: anomalies, artifacts, radiation, weather and day/night.
-7. Content: mutants, traders, factions, quests and multiple locations.
-8. Mobile hardening and local co-op: profile on device; test Wi-Fi co-op on two physical Android devices through a hotspot.
+5. Combat, stage 1: tap-to-target firing, target feedback, magazine and reserve ammo, reload, physical projectiles, hit feedback, local cover seeking, bandit health and line-of-sight return fire. Automated tests cover targeting, cooldown, ammo, reload, wall collision, cover and death.
+6. Loot, stage 1: bandits drop ammunition on death; proximity pickup transfers rounds into the capped reserve. Automated tests cover drop creation and collection.
+7. Zone systems: anomalies, artifacts, radiation, weather and day/night.
+8. Content: mutants, traders, factions, quests and multiple locations.
+9. Mobile hardening and local co-op: profile on device; test Wi-Fi co-op on two physical Android devices through a hotspot.
 
 ## Quality gates
 

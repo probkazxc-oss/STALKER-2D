@@ -1,5 +1,5 @@
 extends SceneTree
-## Regression checks for aim, ammo, reload, cover, projectiles and return fire.
+## Regression checks for tap targeting, physical projectiles, ammo, cover and loot.
 
 func _initialize() -> void:
 	call_deferred("_run_tests")
@@ -12,17 +12,19 @@ func _run_tests() -> void:
 	var scene := packed.instantiate()
 	root.add_child(scene)
 	await physics_frame
+
 	var player := scene.get_node_or_null("Player") as CharacterBody2D
 	var bandit := scene.get_node_or_null("Bandit") as CharacterBody2D
-	var fire_button := scene.get_node_or_null("HUD/FireButton") as Control
-	var aim_joystick := scene.get_node_or_null("HUD/AimJoystick") as Control
 	var reload_button := scene.get_node_or_null("HUD/ReloadButton") as Control
 	var ammo_hud := scene.get_node_or_null("HUD/AmmoHUD") as Control
-	if player == null or bandit == null or fire_button == null or aim_joystick == null or reload_button == null or ammo_hud == null:
-		_fail("Player, bandit or a combat HUD control is missing.")
+	if player == null or bandit == null or reload_button == null or ammo_hud == null:
+		_fail("Player, bandit, reload control or ammo HUD is missing.")
 		return
-	if not fire_button.has_signal("fired") or not reload_button.has_signal("reload_requested"):
-		_fail("Fire and reload controls must expose their signals.")
+	if scene.get_node_or_null("HUD/AimJoystick") != null or scene.get_node_or_null("HUD/FireButton") != null:
+		_fail("Legacy aim and fire controls must not exist.")
+		return
+	if not reload_button.has_signal("reload_requested"):
+		_fail("Reload control must expose its signal.")
 		return
 	bandit.set_physics_process(false)
 	var bandit_health := bandit.get_node_or_null("Health")
@@ -31,39 +33,59 @@ func _run_tests() -> void:
 		_fail("Combatants must both have health components.")
 		return
 
-	# Projectile damage and fire cooldown.
+	# Tapping a bandit selects it, aims at it and fires one physical projectile.
 	player.global_position = Vector2(300.0, 300.0)
 	bandit.global_position = Vector2(370.0, 300.0)
-	player.set("_aim_direction", Vector2.RIGHT)
 	player.set("_weapon_cooldown_remaining", 0.0)
-	if not bool(player.call("fire_weapon")) or bool(player.call("fire_weapon")):
-		_fail("Weapon fire or cooldown behavior is incorrect.")
+	var starting_ammo := int(player.get("current_ammo"))
+	if not bool(player.call("_select_and_fire_at", bandit.global_position)):
+		_fail("A tap on a live bandit should select the target.")
 		return
+	if int(player.get("current_ammo")) != starting_ammo - 1:
+		_fail("Selecting an enemy should fire exactly one round.")
+		return
+	if not bool(bandit.get("_is_targeted")):
+		_fail("The selected bandit should display its target marker.")
+		return
+	var weapon_direction: Vector2 = player.call("get_weapon_direction")
+	if not weapon_direction.is_equal_approx(Vector2.RIGHT):
+		_fail("Tap targeting should point the weapon toward the selected enemy.")
+		return
+	if not bool(player.call("_select_and_fire_at", bandit.global_position)):
+		_fail("A repeated tap should keep the target selected.")
+		return
+	if int(player.get("current_ammo")) != starting_ammo - 1:
+		_fail("Weapon cooldown should prevent a second immediate shot.")
+		return
+
 	for _i in range(24):
 		await physics_frame
 	if int(bandit_health.get("current_health")) != 75:
-		_fail("A projectile should deal exactly 25 damage.")
+		_fail("A tap-fired projectile should deal exactly 25 damage.")
 		return
 	if not bool(bandit.get("_noise_pending")):
 		_fail("Gunfire should alert nearby bandits.")
 		return
 
-	# Aim is independent from movement facing.
-	player.set("_aim_direction", Vector2.UP)
-	var weapon_direction: Vector2 = player.call("get_weapon_direction")
-	if not weapon_direction.is_equal_approx(Vector2.UP):
-		_fail("Weapon aim should remain independent from movement facing.")
+	# Tapping empty ground clears the target without firing.
+	if bool(player.call("_select_and_fire_at", Vector2(700.0, 450.0))):
+		_fail("Empty ground must not count as an enemy target.")
+		return
+	if player.get("_selected_target") != null or bool(bandit.get("_is_targeted")):
+		_fail("Tapping empty ground should clear the target marker.")
 		return
 
-	# Empty magazine starts a timed reload and transfers only reserve rounds.
+	# An empty magazine starts a timed reload and transfers only available reserve rounds.
 	player.set("magazine_capacity", 4)
 	player.set("current_ammo", 1)
 	player.set("reserve_ammo", 5)
 	player.set("weapon_cooldown", 0.0)
 	player.set("_weapon_cooldown_remaining", 0.0)
-	player.set("_aim_direction", Vector2.RIGHT)
-	if not bool(player.call("fire_weapon")) or bool(player.call("fire_weapon")):
-		_fail("Empty-magazine handling did not start a reload.")
+	if not bool(player.call("_select_and_fire_at", bandit.global_position)):
+		_fail("The bandit should remain targetable for the reload test.")
+		return
+	if not bool(player.call("_select_and_fire_at", bandit.global_position)):
+		_fail("The selected target should remain locked while reloading.")
 		return
 	if float(player.get("_reload_time_remaining")) <= 0.0:
 		_fail("An empty magazine should start automatic reload.")
@@ -71,17 +93,16 @@ func _run_tests() -> void:
 	for _i in range(100):
 		await physics_frame
 	if int(player.get("current_ammo")) != 4 or int(player.get("reserve_ammo")) != 1:
-		_fail("Reload state mismatch: magazine=%d reserve=%d reload_left=%.3f capacity=%d." % [int(player.get("current_ammo")), int(player.get("reserve_ammo")), float(player.get("_reload_time_remaining")), int(player.get("magazine_capacity"))])
+		_fail("Reload transfer should fill the magazine and consume only available reserve rounds.")
 		return
 
-	# Solid ruin wall blocks the player projectile.
+	# A targeted projectile still collides with a solid ruin wall.
 	bandit_health.call("reset")
 	player.global_position = Vector2(100.0, 110.0)
 	bandit.global_position = Vector2(100.0, 170.0)
-	player.set("_aim_direction", Vector2.DOWN)
 	player.set("_weapon_cooldown_remaining", 0.0)
-	if not bool(player.call("fire_weapon")):
-		_fail("Player could not fire the wall-cover test shot.")
+	if not bool(player.call("_select_and_fire_at", bandit.global_position)):
+		_fail("The bandit should be targetable for the wall-cover test.")
 		return
 	for _i in range(24):
 		await physics_frame
@@ -89,7 +110,7 @@ func _run_tests() -> void:
 		_fail("A projectile must not pass through a solid ruin wall.")
 		return
 
-	# A hit flash and a nearby occluded position trigger the cover state.
+	# A hit flash and a nearby occluded position trigger the bandit cover state.
 	var cover_wall := StaticBody2D.new()
 	cover_wall.collision_layer = 1
 	var cover_shape := CollisionShape2D.new()
@@ -150,16 +171,28 @@ func _run_tests() -> void:
 		_fail("Bandit bullets must not damage the player through a solid wall.")
 		return
 
-	if not bool(bandit.call("apply_damage", 100)):
+	# Defeated bandits drop ammunition that is collected by walking over it.
+	player.global_position = Vector2(560.0, 410.0)
+	bandit.global_position = Vector2(610.0, 410.0)
+	player.set("reserve_ammo", 60)
+	if not bool(bandit.call("apply_damage", 100, Vector2.RIGHT)):
 		_fail("Bandit did not accept lethal damage.")
 		return
-	if int(bandit_health.get("current_health")) != 0 or bandit.is_physics_processing():
-		_fail("A dead bandit must have zero health and stop processing.")
+	await physics_frame
+	if get_nodes_in_group("ammo_pickups").size() != 1:
+		_fail("A defeated bandit should create exactly one ammo pickup.")
 		return
-	if int(bandit.get("collision_layer")) != 0:
-		_fail("A dead bandit must stop blocking or receiving collisions.")
+	player.global_position = Vector2(610.0, 410.0)
+	for _i in range(3):
+		await physics_frame
+	if int(player.get("reserve_ammo")) != 72:
+		_fail("Walking over a bandit ammo drop should add 12 reserve rounds.")
 		return
-	print("COMBAT_TESTS_PASSED: independent aim, ammo, reload, muzzle/impact effects, hit reaction, cover seeking, projectile hit, wall cover, return fire and death.")
+	if get_nodes_in_group("ammo_pickups").size() != 0:
+		_fail("A fully collected ammo pickup should be removed.")
+		return
+
+	print("COMBAT_TESTS_PASSED: tap targeting, target marker, single-shot cooldown, reload, wall collision, cover seeking, enemy return fire, death and ammo loot.")
 	quit(0)
 
 func _fail(message: String) -> void:

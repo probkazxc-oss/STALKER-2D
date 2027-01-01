@@ -1,5 +1,5 @@
 extends CharacterBody2D
-## Player controller. Movement and aiming are independent touch inputs.
+## Player controller. Move with the left stick and tap enemies to fire.
 
 signal ammo_changed(magazine: int, reserve: int, reload_left: float, reload_duration: float)
 
@@ -8,6 +8,8 @@ signal ammo_changed(magazine: int, reserve: int, reload_left: float, reload_dura
 @export_range(1, 60, 1) var magazine_capacity := 12
 @export_range(0, 300, 1) var starting_reserve_ammo := 48
 @export_range(0.3, 5.0, 0.05) var reload_duration := 1.35
+@export_range(0, 300, 1) var maximum_reserve_ammo := 120
+@export_range(8.0, 48.0, 1.0) var target_tap_radius := 24.0
 
 const PROJECTILE_SCENE: PackedScene = preload("res://scenes/projectile.tscn")
 const COMBAT_EFFECT_SCRIPT: Script = preload("res://scripts/combat_effect.gd")
@@ -23,20 +25,18 @@ var _weapon_cooldown_remaining := 0.0
 var current_ammo := 12
 var reserve_ammo := 48
 var _reload_time_remaining := 0.0
+var _selected_target: Node2D
 
 @onready var _joystick: Control = get_node_or_null("../HUD/Joystick")
-@onready var _aim_joystick: Control = get_node_or_null("../HUD/AimJoystick")
-@onready var _fire_button: Control = get_node_or_null("../HUD/FireButton")
 @onready var _reload_button: Control = get_node_or_null("../HUD/ReloadButton")
 @onready var _health: Node = get_node_or_null("Health")
 
 func _ready() -> void:
 	current_ammo = magazine_capacity
-	reserve_ammo = starting_reserve_ammo
+	reserve_ammo = mini(starting_reserve_ammo, maximum_reserve_ammo)
+	set_process_unhandled_input(true)
 	if _health != null:
 		_health.connect("died", Callable(self, "_on_health_depleted"))
-	if _fire_button != null and _fire_button.has_signal("fired"):
-		_fire_button.connect("fired", Callable(self, "fire_weapon"))
 	if _reload_button != null and _reload_button.has_signal("reload_requested"):
 		_reload_button.connect("reload_requested", Callable(self, "start_reload"))
 	_emit_ammo_changed()
@@ -56,16 +56,12 @@ func _physics_process(delta: float) -> void:
 		if not next_facing.is_equal_approx(_facing):
 			_facing = next_facing
 			queue_redraw()
-		if _aim_joystick == null or not _aim_joystick.has_method("get_output") or _aim_joystick.get_output().length() <= 0.12:
+		if _selected_target == null:
 			_aim_direction = _facing
-
-	if _aim_joystick != null and _aim_joystick.has_method("get_output"):
-		var aim_input: Vector2 = _aim_joystick.get_output()
-		if aim_input.length() > 0.12:
-			_aim_direction = aim_input.normalized()
 
 	velocity = direction.normalized() * move_speed
 	move_and_slide()
+	_update_selected_target()
 	if direction.length() > 0.12:
 		_footstep_timer += delta
 		if _footstep_timer >= FOOTSTEP_INTERVAL:
@@ -91,6 +87,16 @@ func start_reload() -> bool:
 	_emit_ammo_changed()
 	return true
 
+func add_reserve_ammo(amount: int) -> int:
+	if amount <= 0 or not is_physics_processing():
+		return 0
+	var accepted := mini(amount, maxi(0, maximum_reserve_ammo - reserve_ammo))
+	if accepted <= 0:
+		return 0
+	reserve_ammo += accepted
+	_emit_ammo_changed()
+	return accepted
+
 func get_weapon_direction() -> Vector2:
 	return _aim_direction.normalized() if _aim_direction.length_squared() > 0.001 else _facing
 
@@ -112,22 +118,97 @@ func _spawn_effect(kind: String, at_position: Vector2, facing: Vector2) -> void:
 	effect.global_position = at_position
 	effect.call("configure", kind, facing)
 
+func _unhandled_input(event: InputEvent) -> void:
+	var screen_position := Vector2.ZERO
+	if event is InputEventScreenTouch and event.pressed:
+		screen_position = event.position
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		screen_position = event.position
+	else:
+		return
+
+	var world_position := get_viewport().get_canvas_transform().affine_inverse() * screen_position
+	if _select_and_fire_at(world_position):
+		get_viewport().set_input_as_handled()
+
+func _select_and_fire_at(world_position: Vector2) -> bool:
+	var target := _find_bandit_at(world_position)
+	if target == null:
+		_clear_selected_target()
+		return false
+
+	_set_selected_target(target)
+	fire_at_target(target)
+	return true
+
+func _find_bandit_at(world_position: Vector2) -> Node2D:
+	var closest_target: Node2D
+	var closest_distance_squared := target_tap_radius * target_tap_radius
+	for candidate in get_tree().get_nodes_in_group("bandits"):
+		var enemy := candidate as Node2D
+		if enemy == null or not enemy.has_method("is_targetable") or not bool(enemy.call("is_targetable")):
+			continue
+		var distance_squared := enemy.global_position.distance_squared_to(world_position)
+		if distance_squared <= closest_distance_squared:
+			closest_distance_squared = distance_squared
+			closest_target = enemy
+	return closest_target
+
+func _set_selected_target(target: Node2D) -> void:
+	if is_instance_valid(_selected_target) and _selected_target == target:
+		return
+	_clear_selected_target()
+	_selected_target = target
+	if _selected_target.has_method("set_targeted"):
+		_selected_target.call("set_targeted", true)
+
+func _clear_selected_target() -> void:
+	if is_instance_valid(_selected_target) and _selected_target.has_method("set_targeted"):
+		_selected_target.call("set_targeted", false)
+	_selected_target = null
+	_aim_direction = _facing
+	queue_redraw()
+
+func _update_selected_target() -> void:
+	if _selected_target == null:
+		return
+	if not is_instance_valid(_selected_target):
+		_clear_selected_target()
+		return
+	if not _selected_target.has_method("is_targetable") or not bool(_selected_target.call("is_targetable")):
+		_clear_selected_target()
+
+func fire_at_target(target: Node2D) -> bool:
+	if not is_instance_valid(target) or not target.has_method("is_targetable") or not bool(target.call("is_targetable")):
+		return false
+	var shot_direction := target.global_position - global_position
+	if shot_direction.length_squared() <= 0.001:
+		return false
+	return _fire_in_direction(shot_direction.normalized())
+
 func fire_weapon() -> bool:
+	return _fire_in_direction(get_weapon_direction())
+
+func _fire_in_direction(shot_direction: Vector2) -> bool:
 	if not is_physics_processing() or _weapon_cooldown_remaining > 0.0 or _reload_time_remaining > 0.0:
 		return false
 	if current_ammo <= 0:
 		start_reload()
 		return false
-	var shot_direction := get_weapon_direction()
+	if shot_direction.length_squared() <= 0.001:
+		return false
+
+	_aim_direction = shot_direction.normalized()
+	queue_redraw()
 	var projectile := PROJECTILE_SCENE.instantiate() as Area2D
 	if projectile == null:
 		push_error("Player weapon could not instantiate projectile scene.")
 		return false
 	get_parent().add_child(projectile)
-	var muzzle_position := global_position + shot_direction * 14.0
+	var muzzle_position := global_position + _aim_direction * 14.0
 	projectile.global_position = muzzle_position
-	projectile.call("launch", shot_direction)
-	_spawn_effect("muzzle", muzzle_position, shot_direction)
+	projectile.call("launch", _aim_direction)
+	_spawn_effect("muzzle", muzzle_position, _aim_direction)
 	current_ammo -= 1
 	_emit_ammo_changed()
 	_weapon_cooldown_remaining = weapon_cooldown
@@ -141,6 +222,7 @@ func heal(amount: int) -> bool:
 	return false if _health == null else bool(_health.call("heal", amount))
 
 func respawn(spawn_position: Vector2) -> void:
+	_clear_selected_target()
 	global_position = spawn_position
 	velocity = Vector2.ZERO
 	if _health != null:
@@ -148,6 +230,7 @@ func respawn(spawn_position: Vector2) -> void:
 	set_physics_process(true)
 
 func _on_health_depleted() -> void:
+	_clear_selected_target()
 	velocity = Vector2.ZERO
 	set_physics_process(false)
 

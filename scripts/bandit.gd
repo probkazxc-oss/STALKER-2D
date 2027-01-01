@@ -4,6 +4,7 @@ extends CharacterBody2D
 enum State { PATROL, SUSPICIOUS, INVESTIGATE, CHASE, SEARCH, RETURN, TAKE_COVER }
 
 const THINK_INTERVAL := 0.12
+const AMMO_PICKUP_SCENE: PackedScene = preload("res://scenes/ammo_pickup.tscn")
 const STEERING_PROBE_DISTANCE := 12.0
 const STEERING_DIRECTIONS: Array[Vector2] = [
 	Vector2.RIGHT, Vector2(1.0, 1.0), Vector2.DOWN, Vector2(-1.0, 1.0),
@@ -20,6 +21,7 @@ const COVER_DIRECTIONS: Array[Vector2] = STEERING_DIRECTIONS
 @export_range(50.0, 180.0, 1.0) var attack_range := 118.0
 @export_range(1, 30, 1) var attack_damage := 8
 @export_range(0.3, 3.0, 0.05) var attack_interval := 1.2
+@export_range(0, 60, 1) var ammo_drop_amount := 12
 @export var patrol_points: Array[Vector2] = []
 
 var state: State = State.PATROL
@@ -41,6 +43,7 @@ var _hit_flash_remaining := 0.0
 var _last_health := 100
 var _cover_position := Vector2.ZERO
 var _is_dead := false
+var _is_targeted := false
 @onready var _health: Node = get_node_or_null("Health")
 
 func _ready() -> void:
@@ -74,6 +77,15 @@ func _physics_process(delta: float) -> void:
 		_think_accumulator = 0.0
 		_update_ai(elapsed)
 	_move_toward_current_goal(delta)
+
+func is_targetable() -> bool:
+	return not _is_dead and _health != null and bool(_health.call("is_alive"))
+
+func set_targeted(value: bool) -> void:
+	if _is_targeted == value or (_is_dead and value):
+		return
+	_is_targeted = value
+	queue_redraw()
 
 func can_see_player() -> bool:
 	if _player == null or not is_instance_valid(_player):
@@ -296,8 +308,21 @@ func _on_health_depleted() -> void:
 	var collision := get_node_or_null("CollisionShape2D") as CollisionShape2D
 	if collision != null:
 		collision.set_deferred("disabled", true)
+	set_targeted(false)
+	_spawn_ammo_pickup()
 	queue_redraw()
 	_remove_dead_bandit()
+
+func _spawn_ammo_pickup() -> void:
+	if ammo_drop_amount <= 0 or get_parent() == null:
+		return
+	var pickup := AMMO_PICKUP_SCENE.instantiate() as Area2D
+	if pickup == null:
+		push_error("Bandit could not instantiate its ammo pickup.")
+		return
+	pickup.set("ammo_amount", ammo_drop_amount)
+	get_parent().add_child(pickup)
+	pickup.global_position = global_position
 
 func _remove_dead_bandit() -> void:
 	await get_tree().create_timer(0.65).timeout
@@ -305,6 +330,10 @@ func _remove_dead_bandit() -> void:
 		queue_free()
 
 func _draw() -> void:
+	if _is_targeted and not _is_dead:
+		draw_arc(Vector2(0.0, 0.0), 17.0, 0.0, TAU, 32, Color(0.94, 0.48, 0.20, 0.95), 1.5)
+		draw_line(Vector2(-5.0, -21.0), Vector2(-1.0, -21.0), Color(0.98, 0.72, 0.39, 1.0), 1.5)
+		draw_line(Vector2(1.0, -21.0), Vector2(5.0, -21.0), Color(0.98, 0.72, 0.39, 1.0), 1.5)
 	if _is_dead:
 		draw_rect(Rect2(-8.0, -3.0, 16.0, 7.0), Color(0.16, 0.09, 0.075, 1.0))
 		draw_rect(Rect2(-5.0, -5.0, 10.0, 4.0), Color(0.25, 0.16, 0.13, 1.0))

@@ -1,5 +1,5 @@
 extends SceneTree
-## Headless regression checks for world collision, player survival state and HUD wiring.
+## Headless regression checks for world collision, survival state and touch HUD wiring.
 
 const SCRIPT_PATHS := [
 	"res://scripts/player.gd",
@@ -8,8 +8,8 @@ const SCRIPT_PATHS := [
 	"res://scripts/health.gd",
 	"res://scripts/survival_hud.gd",
 	"res://scripts/bandit.gd",
-	"res://scripts/fire_button.gd",
-	"res://scripts/projectile.gd"
+	"res://scripts/projectile.gd",
+	"res://scripts/ammo_pickup.gd"
 ]
 
 func _initialize() -> void:
@@ -35,16 +35,19 @@ func _run_tests() -> void:
 	var health := scene.get_node_or_null("Player/Health")
 	var survival_hud := scene.get_node_or_null("HUD/SurvivalHUD")
 	var bandit := scene.get_node_or_null("Bandit") as CharacterBody2D
-	var fire_button := scene.get_node_or_null("HUD/FireButton") as Control
-	if world == null or player == null or joystick == null or health == null or survival_hud == null or bandit == null or fire_button == null:
-		_fail("World, Player, Health, SurvivalHUD, Joystick, Bandit or FireButton node is missing.")
+	var reload_button := scene.get_node_or_null("HUD/ReloadButton") as Control
+	if world == null or player == null or joystick == null or health == null or survival_hud == null or bandit == null or reload_button == null:
+		_fail("World, Player, Health, SurvivalHUD, Joystick, Bandit or ReloadButton node is missing.")
+		return
+	if scene.get_node_or_null("HUD/AimJoystick") != null or scene.get_node_or_null("HUD/FireButton") != null:
+		_fail("The old aim joystick and fire button must be removed from the combat HUD.")
 		return
 
 	if world.get_script() == null or not world.has_method("_draw"):
 		_fail("World controller script did not load.")
 		return
-	if player.get_script() == null or not player.has_method("_physics_process"):
-		_fail("Player controller script did not load.")
+	if player.get_script() == null or not player.has_method("_physics_process") or not player.has_method("_select_and_fire_at"):
+		_fail("Player movement or tap-to-target controller did not load.")
 		return
 	if joystick.get_script() == null or not joystick.has_method("get_output"):
 		_fail("Touch joystick script did not load.")
@@ -52,14 +55,14 @@ func _run_tests() -> void:
 	if survival_hud.get_script() == null or not survival_hud.has_method("_draw"):
 		_fail("Survival HUD script did not load.")
 		return
-	if bandit.get_script() == null or not bandit.has_method("can_see_player"):
-		_fail("Bandit AI script did not load.")
+	if bandit.get_script() == null or not bandit.has_method("can_see_player") or not bandit.has_method("is_targetable"):
+		_fail("Bandit AI or target selection API did not load.")
 		return
 	if not bandit.is_in_group("bandits") or get_nodes_in_group("bandits").size() != 1:
 		_fail("Exactly one active bandit must register in the bandits group.")
 		return
-	if not fire_button.has_signal("fired"):
-		_fail("Fire button must expose a fired signal.")
+	if not reload_button.has_signal("reload_requested"):
+		_fail("Reload control must expose a reload_requested signal.")
 		return
 	if int(player.get("collision_layer")) != 4 or int(bandit.get("collision_layer")) != 2:
 		_fail("Player and bandit must use separate collision layers for safe projectile filtering.")
@@ -137,7 +140,7 @@ func _run_tests() -> void:
 		_fail("The ruin doorway is blocked by collision.")
 		return
 
-	print("SURVIVAL_TESTS_PASSED: health, damage, healing, death, respawn, HUD, boundaries, ruin walls and doorway.")
+	print("SURVIVAL_TESTS_PASSED: health, damage, healing, death, respawn, HUD, mobile controls, boundaries, ruin walls and doorway.")
 	quit(0)
 
 func _validate_script_source(script_path: String) -> bool:
