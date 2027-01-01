@@ -26,9 +26,13 @@
 - Noise can be reported through `notify_noise(position, loudness)`; nearby bandits become suspicious and investigate the source.
 - Player footsteps emit low-intensity noise every 0.72 seconds while moving. Gunfire emits a high-loudness noise event that nearby bandits can investigate.
 - Player firing uses physical Area2D projectiles. Projectiles collide with world geometry and bandits, but not the player.
-- The player has a 12-round magazine, 48 starting reserve rounds (120-round reserve cap), timed reload, reload touch control and an ammo HUD.
+- The player has a 12-round magazine. Reserve ammunition is stored as the `9mm_ammo` inventory item, with a 120-round cap.
+- Reloading transfers rounds from the inventory item stack into the weapon magazine; the ammo HUD observes the player combat state.
 - Selected enemies show a target reticle; tapping empty ground clears the target. Projectiles remain physical and are blocked by world geometry.
-- Defeated bandits drop a small ammunition bundle. The player collects it by walking over it; pickups respect the reserve ammo cap.
+- Defeated bandits drop generic item pickups containing ammunition. Pickups transfer only the quantity the inventory can accept and remain in the world while a remainder exists.
+- Item definitions are data-only Resources. The inventory component owns item counts, stack limits, carry weight and validated save-data conversion.
+- The initial item catalog contains 9x19 ammunition and a field medkit. Medkits restore 35 health and are not consumed when the player is already at full health or dead.
+- A compact BAG overlay displays carried items and supports using medkits; it does not pause combat. Its transparent input layer leaves the movement joystick and reload button usable while closed.
 - Muzzle flashes and impact sparks are drawn procedurally; bandits flash when hit and attempt to reach nearby positions occluded by world geometry.
 - The bandit has its own health component, displays a compact health bar, returns fire only with a clear ray to the player, and is removed after lethal damage.
 - Player and bandit attacks use separate collision layers; walls block projectile hits and enemy return fire.
@@ -41,9 +45,13 @@ The environment and characters are still original code-drawn placeholders, not f
 - Keep gameplay state separate from drawing.
 - Use small explicit APIs and signals between systems.
 - Avoid per-frame allocations and avoid processing distant entities when they are not relevant.
+- Inventory is the single source of truth for reserve ammunition; the magazine remains weapon state. UI reads from signals and inventory APIs rather than storing item counts itself.
+- Pickup nodes know only their item ID and amount. They delegate stack and capacity rules to the player inventory bridge, so future loot sources can reuse the same scene.
+- Save data is converted to primitive dictionaries and restored atomically. Persistent save-file storage is a separate milestone and is not yet implemented.
+- Item definitions live as reusable Resources, so future weapon ammo, medical supplies, materials and quest items can be added without changing the inventory core.
 - Weapon firing and loud movement notify nearby bandits through their `bandits` group and `notify_noise` method.
 - Current steering is local obstacle avoidance, not a full pathfinding solution. Cover selection is a local eight-direction probe against static world collision, not a full tactical navigation system. Complex multi-room navigation will need a baked navigation map or waypoint graph before larger encounters are added.
-- Android APK builds are isolated in a separate workflow. It runs only for a commit containing `[build-apk]` or a manual workflow dispatch; ordinary gameplay commits continue to run validation without producing APK artifacts.
+- Android APK builds are isolated in a separate workflow. It runs only for a commit containing `[build-apk]` or a manual workflow dispatch; ordinary gameplay commits run validation without producing APK artifacts.
 
 ## Milestones
 
@@ -52,10 +60,12 @@ The environment and characters are still original code-drawn placeholders, not f
 3. Survival loop, stage 1: health component, damage/healing API, death state, respawn hook and health HUD.
 4. Enemy awareness: patrol, field-of-view and wall occlusion, noise investigation, finite pursuit, search and return. Automated tests cover visibility, wall/doorway occlusion and state transitions.
 5. Combat, stage 1: tap-to-target firing, target feedback, magazine and reserve ammo, reload, physical projectiles, hit feedback, local cover seeking, bandit health and line-of-sight return fire. Automated tests cover targeting, cooldown, ammo, reload, wall collision, cover and death.
-6. Loot, stage 1: bandits drop ammunition on death; proximity pickup transfers rounds into the capped reserve. Automated tests cover drop creation and collection.
-7. Zone systems: anomalies, artifacts, radiation, weather and day/night.
-8. Content: mutants, traders, factions, quests and multiple locations.
-9. Mobile hardening and local co-op: profile on device; test Wi-Fi co-op on two physical Android devices through a hotspot.
+6. Items and inventory, stage 1: data-driven item definitions, inventory stack and carry-weight rules, inventory-backed reserve ammo, generic loot pickups, medkit use and validated save-data conversion. Automated tests cover the inventory API, generic pickups, consumables and malformed save data.
+7. Save/load: persistent local save slots, versioned schema and safe migration.
+8. Interaction systems: doors, containers, bodies, loot windows and dialogue/trader foundations.
+9. Zone systems: anomalies, artifacts, radiation, weather and day/night.
+10. Content: mutants, traders, factions, quests and multiple locations.
+11. Mobile hardening and local co-op: profile on device; test Wi-Fi co-op on two physical Android devices through a hotspot.
 
 ## Quality gates
 

@@ -179,17 +179,17 @@ func _run_tests() -> void:
 		_fail("Bandit did not accept lethal damage.")
 		return
 	await physics_frame
-	if get_nodes_in_group("ammo_pickups").size() != 1:
-		_fail("A defeated bandit should create exactly one ammo pickup.")
+	if get_nodes_in_group("item_pickups").size() != 1:
+		_fail("A defeated bandit should create exactly one item pickup.")
 		return
 	player.global_position = Vector2(610.0, 410.0)
 	for _i in range(3):
 		await physics_frame
 	if int(player.get("reserve_ammo")) != 72:
-		_fail("Walking over a bandit ammo drop should add 12 reserve rounds.")
+		_fail("Walking over a bandit ammo item drop should add 12 reserve rounds.")
 		return
-	if get_nodes_in_group("ammo_pickups").size() != 0:
-		_fail("A fully collected ammo pickup should be removed.")
+	if get_nodes_in_group("item_pickups").size() != 0:
+		_fail("A fully collected item pickup should be removed.")
 		return
 
 	print("COMBAT_TESTS_PASSED: tap targeting, target marker, single-shot cooldown, reload, wall collision, cover seeking, enemy return fire, death and ammo loot.")

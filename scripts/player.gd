@@ -3,6 +3,8 @@ extends CharacterBody2D
 
 signal ammo_changed(magazine: int, reserve: int, reload_left: float, reload_duration: float)
 
+const AMMO_ITEM_ID: StringName = &"9mm_ammo"
+
 @export var move_speed := 76.0
 @export_range(0.1, 1.5, 0.05) var weapon_cooldown := 0.42
 @export_range(1, 60, 1) var magazine_capacity := 12
@@ -23,17 +25,39 @@ var _aim_direction := Vector2.RIGHT
 var _footstep_timer := 0.0
 var _weapon_cooldown_remaining := 0.0
 var current_ammo := 12
-var reserve_ammo := 48
+var _reserve_ammo_cache := 0
+var reserve_ammo: int:
+	get:
+		if _inventory != null:
+			return int(_inventory.call("get_item_count", AMMO_ITEM_ID))
+		return _reserve_ammo_cache
+	set(value):
+		var desired := clampi(value, 0, maximum_reserve_ammo)
+		if _inventory == null:
+			_reserve_ammo_cache = desired
+			return
+		var current := int(_inventory.call("get_item_count", AMMO_ITEM_ID))
+		if desired > current:
+			_inventory.call("add_item", AMMO_ITEM_ID, desired - current)
+		elif desired < current:
+			_inventory.call("remove_item", AMMO_ITEM_ID, current - desired)
+		_reserve_ammo_cache = int(_inventory.call("get_item_count", AMMO_ITEM_ID))
 var _reload_time_remaining := 0.0
 var _selected_target: Node2D
 
 @onready var _joystick: Control = get_node_or_null("../HUD/Joystick")
 @onready var _reload_button: Control = get_node_or_null("../HUD/ReloadButton")
 @onready var _health: Node = get_node_or_null("Health")
+@onready var _inventory: Node = get_node_or_null("Inventory")
 
 func _ready() -> void:
 	current_ammo = magazine_capacity
-	reserve_ammo = mini(starting_reserve_ammo, maximum_reserve_ammo)
+	if _inventory != null:
+		if int(_inventory.call("get_item_count", AMMO_ITEM_ID)) == 0 and starting_reserve_ammo > 0:
+			_inventory.call("add_item", AMMO_ITEM_ID, mini(starting_reserve_ammo, maximum_reserve_ammo))
+		_reserve_ammo_cache = int(_inventory.call("get_item_count", AMMO_ITEM_ID))
+	else:
+		_reserve_ammo_cache = mini(starting_reserve_ammo, maximum_reserve_ammo)
 	set_process_unhandled_input(true)
 	if _health != null:
 		_health.connect("died", Callable(self, "_on_health_depleted"))
@@ -93,9 +117,41 @@ func add_reserve_ammo(amount: int) -> int:
 	var accepted := mini(amount, maxi(0, maximum_reserve_ammo - reserve_ammo))
 	if accepted <= 0:
 		return 0
-	reserve_ammo += accepted
+	if _inventory != null:
+		accepted = int(_inventory.call("add_item", AMMO_ITEM_ID, accepted))
+	else:
+		_reserve_ammo_cache += accepted
 	_emit_ammo_changed()
 	return accepted
+
+func add_inventory_item(item_id: StringName, amount: int) -> int:
+	if amount <= 0 or not is_physics_processing():
+		return 0
+	if item_id == AMMO_ITEM_ID:
+		return add_reserve_ammo(amount)
+	if _inventory == null:
+		return 0
+	return int(_inventory.call("add_item", item_id, amount))
+
+func get_inventory() -> Node:
+	return _inventory
+
+func use_item(item_id: StringName) -> bool:
+	if _inventory == null or _health == null or not is_physics_processing():
+		return false
+	var definition := _inventory.call("get_item_definition", item_id) as ItemDefinition
+	if definition == null or definition.health_restore <= 0 or not bool(_health.call("is_alive")):
+		return false
+	if int(_health.get("current_health")) >= int(_health.get("maximum_health")):
+		return false
+	if not bool(_inventory.call("has_item", item_id, 1)):
+		return false
+	if not heal(definition.health_restore):
+		return false
+	if int(_inventory.call("remove_item", item_id, 1)) != 1:
+		push_error("Player healed but could not consume the matching inventory item.")
+		return false
+	return true
 
 func get_weapon_direction() -> Vector2:
 	return _aim_direction.normalized() if _aim_direction.length_squared() > 0.001 else _facing

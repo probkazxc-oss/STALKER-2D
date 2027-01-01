@@ -4,7 +4,7 @@ extends CharacterBody2D
 enum State { PATROL, SUSPICIOUS, INVESTIGATE, CHASE, SEARCH, RETURN, TAKE_COVER }
 
 const THINK_INTERVAL := 0.12
-const AMMO_PICKUP_SCENE: PackedScene = preload("res://scenes/ammo_pickup.tscn")
+const ITEM_PICKUP_SCENE: PackedScene = preload("res://scenes/item_pickup.tscn")
 const STEERING_PROBE_DISTANCE := 12.0
 const STEERING_DIRECTIONS: Array[Vector2] = [
 	Vector2.RIGHT, Vector2(1.0, 1.0), Vector2.DOWN, Vector2(-1.0, 1.0),
@@ -309,18 +309,19 @@ func _on_health_depleted() -> void:
 	if collision != null:
 		collision.set_deferred("disabled", true)
 	set_targeted(false)
-	_spawn_ammo_pickup()
+	_spawn_item_pickup()
 	queue_redraw()
 	_remove_dead_bandit()
 
-func _spawn_ammo_pickup() -> void:
+func _spawn_item_pickup() -> void:
 	if ammo_drop_amount <= 0 or get_parent() == null:
 		return
-	var pickup := AMMO_PICKUP_SCENE.instantiate() as Area2D
+	var pickup := ITEM_PICKUP_SCENE.instantiate() as Area2D
 	if pickup == null:
-		push_error("Bandit could not instantiate its ammo pickup.")
+		push_error("Bandit could not instantiate an item pickup.")
 		return
-	pickup.set("ammo_amount", ammo_drop_amount)
+	pickup.set("item_id", &"9mm_ammo")
+	pickup.set("amount", ammo_drop_amount)
 	get_parent().add_child(pickup)
 	pickup.global_position = global_position
 

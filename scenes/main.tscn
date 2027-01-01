@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/world.gd" id="1_world"]
 [ext_resource type="Script" path="res://scripts/player.gd" id="2_player"]
@@ -8,6 +8,8 @@
 [ext_resource type="Script" path="res://scripts/bandit.gd" id="6_bandit"]
 [ext_resource type="Script" path="res://scripts/reload_button.gd" id="9_reload_button"]
 [ext_resource type="Script" path="res://scripts/ammo_hud.gd" id="10_ammo_hud"]
+[ext_resource type="Script" path="res://scripts/inventory.gd" id="11_inventory"]
+[ext_resource type="Script" path="res://scripts/inventory_hud.gd" id="12_inventory_hud"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_player"]
 radius = 5.5
@@ -28,6 +30,10 @@ script = ExtResource("2_player")
 
 [node name="Health" type="Node" parent="Player"]
 script = ExtResource("4_health")
+
+[node name="Inventory" type="Node" parent="Player"]
+script = ExtResource("11_inventory")
+maximum_weight_kg = 20.0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Player"]
 shape = SubResource("CircleShape2D_player")
@@ -93,3 +99,11 @@ offset_right = -20.0
 offset_bottom = -20.0
 mouse_filter = 0
 script = ExtResource("9_reload_button")
+
+[node name="InventoryHUD" type="Control" parent="HUD"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_right = 0.0
+offset_bottom = 0.0
+mouse_filter = 1
+script = ExtResource("12_inventory_hud")

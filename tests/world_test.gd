@@ -9,7 +9,9 @@ const SCRIPT_PATHS := [
 	"res://scripts/survival_hud.gd",
 	"res://scripts/bandit.gd",
 	"res://scripts/projectile.gd",
-	"res://scripts/ammo_pickup.gd"
+	"res://scripts/inventory.gd",
+	"res://scripts/item_pickup.gd",
+	"res://scripts/inventory_hud.gd"
 ]
 
 func _initialize() -> void:
@@ -36,8 +38,10 @@ func _run_tests() -> void:
 	var survival_hud := scene.get_node_or_null("HUD/SurvivalHUD")
 	var bandit := scene.get_node_or_null("Bandit") as CharacterBody2D
 	var reload_button := scene.get_node_or_null("HUD/ReloadButton") as Control
-	if world == null or player == null or joystick == null or health == null or survival_hud == null or bandit == null or reload_button == null:
-		_fail("World, Player, Health, SurvivalHUD, Joystick, Bandit or ReloadButton node is missing.")
+	var inventory := scene.get_node_or_null("Player/Inventory")
+	var inventory_hud := scene.get_node_or_null("HUD/InventoryHUD")
+	if world == null or player == null or joystick == null or health == null or survival_hud == null or bandit == null or reload_button == null or inventory == null or inventory_hud == null:
+		_fail("World, Player, Inventory, Health, HUD, Joystick, Bandit or ReloadButton node is missing.")
 		return
 	if scene.get_node_or_null("HUD/AimJoystick") != null or scene.get_node_or_null("HUD/FireButton") != null:
 		_fail("The old aim joystick and fire button must be removed from the combat HUD.")
@@ -46,7 +50,7 @@ func _run_tests() -> void:
 	if world.get_script() == null or not world.has_method("_draw"):
 		_fail("World controller script did not load.")
 		return
-	if player.get_script() == null or not player.has_method("_physics_process") or not player.has_method("_select_and_fire_at"):
+	if player.get_script() == null or not player.has_method("_physics_process") or not player.has_method("_select_and_fire_at") or not player.has_method("add_inventory_item"):
 		_fail("Player movement or tap-to-target controller did not load.")
 		return
 	if joystick.get_script() == null or not joystick.has_method("get_output"):
@@ -66,6 +70,9 @@ func _run_tests() -> void:
 		return
 	if int(player.get("collision_layer")) != 4 or int(bandit.get("collision_layer")) != 2:
 		_fail("Player and bandit must use separate collision layers for safe projectile filtering.")
+		return
+	if int(inventory.call("get_item_count", &"9mm_ammo")) != 48:
+		_fail("Player starting ammunition must be initialized inside Inventory.")
 		return
 
 	if get_nodes_in_group("world_bounds").size() != 4:

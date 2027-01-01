@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/item_definition.gd" id="1_definition"]
+
+[resource]
+script = ExtResource("1_definition")
+item_id = &"9mm_ammo"
+display_name = "9x19 rounds"
+description = "Standard 9x19 mm ammunition."
+category = 0
+max_stack = 120
+weight_kg = 0.02
+health_restore = 0
