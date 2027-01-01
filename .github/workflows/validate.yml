@@ -43,6 +43,9 @@ jobs:
       - name: Run inventory and item system regression tests
         run: godot/Godot_v4.8-stable_linux.x86_64 --headless --path . --script res://tests/inventory_test.gd
 
+      - name: Run save/load persistence regression tests
+        run: godot/Godot_v4.8-stable_linux.x86_64 --headless --path . --script res://tests/save_system_test.gd
+
       - name: Run final bandit patrol and physics regression suite
         run: godot/Godot_v4.8-stable_linux.x86_64 --headless --path . --script res://tests/bandit_ai_test.gd
 

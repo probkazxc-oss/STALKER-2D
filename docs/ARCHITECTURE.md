@@ -38,6 +38,9 @@
 - The bandit has its own health component, displays a compact health bar, returns fire only with a clear ray to the player, and is removed after lethal damage.
 - Player and bandit attacks use separate collision layers; walls block projectile hits and enemy return fire.
 - AI perception is sampled every 0.12 seconds; movement remains physics-driven. Local steering probes help avoid nearby solid obstacles without a navigation server.
+- Local persistence stores player position, health, magazine ammunition and the complete inventory in a versioned JSON file under `user://`.
+- Save writes use a temporary file and preserve the previous known-good save as a backup. Loading validates the entire payload before applying it and falls back to the backup if the primary file is corrupt.
+- SAVE and LOAD touch controls are available in the HUD. Progress is also saved when the app is paused or closed, provided the player is alive.
 
 The environment and characters are still original code-drawn placeholders, not final production sprite sheets.
 
@@ -48,7 +51,7 @@ The environment and characters are still original code-drawn placeholders, not f
 - Avoid per-frame allocations and avoid processing distant entities when they are not relevant.
 - Inventory is the single source of truth for reserve ammunition; the magazine remains weapon state. UI reads from signals and inventory APIs rather than storing item counts itself.
 - Pickup nodes know only their item ID and amount. They delegate stack and capacity rules to the player inventory bridge, so future loot sources can reuse the same scene.
-- Save data is converted to primitive dictionaries and restored atomically. Persistent save-file storage is a separate milestone and is not yet implemented.
+- The player save adapter validates primitive data before mutating live components. The file manager owns schema versioning, atomic replacement and backup recovery.
 - Item definitions live as reusable Resources, so future weapon ammo, medical supplies, materials and quest items can be added without changing the inventory core.
 - Weapon firing and loud movement notify nearby bandits through their `bandits` group and `notify_noise` method.
 - Current steering is local obstacle avoidance, not a full pathfinding solution. Cover selection is a local eight-direction probe against static world collision, not a full tactical navigation system. Complex multi-room navigation will need a baked navigation map or waypoint graph before larger encounters are added.
@@ -62,7 +65,7 @@ The environment and characters are still original code-drawn placeholders, not f
 4. Enemy awareness: patrol, field-of-view and wall occlusion, noise investigation, finite pursuit, search and return. Automated tests cover visibility, wall/doorway occlusion and state transitions.
 5. Combat, stage 1: tap-to-target firing, target feedback, magazine and reserve ammo, reload, physical projectiles, hit feedback, local cover seeking, bandit health and line-of-sight return fire. Automated tests cover targeting, cooldown, ammo, reload, wall collision, cover and death.
 6. Items and inventory, stage 1: data-driven item definitions, inventory stack and carry-weight rules, inventory-backed reserve ammo, generic loot pickups, medkit use and validated save-data conversion. Automated tests cover the inventory API, generic pickups, consumables and malformed save data.
-7. Save/load: persistent local save slots, versioned schema and safe migration.
+7. Save/load: versioned persistent local save, validated player state, backup recovery and touch controls.
 8. Interaction systems: doors, containers, bodies, loot windows and dialogue/trader foundations.
 9. Zone systems: anomalies, artifacts, radiation, weather and day/night.
 10. Content: mutants, traders, factions, quests and multiple locations.

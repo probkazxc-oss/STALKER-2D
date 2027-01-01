@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=17 format=3]
 
 [ext_resource type="Script" path="res://scripts/world.gd" id="1_world"]
 [ext_resource type="Script" path="res://scripts/player.gd" id="2_player"]
@@ -11,6 +11,10 @@
 [ext_resource type="Script" path="res://scripts/inventory.gd" id="11_inventory"]
 [ext_resource type="Script" path="res://scripts/inventory_hud.gd" id="12_inventory_hud"]
 [ext_resource type="PackedScene" path="res://scenes/item_pickup.tscn" id="13_item_pickup"]
+[ext_resource type="Script" path="res://scripts/game_session.gd" id="14_session"]
+[ext_resource type="Script" path="res://scripts/save_manager.gd" id="15_save_manager"]
+[ext_resource type="Script" path="res://scripts/save_load_hud.gd" id="16_save_load_hud"]
+[ext_resource type="Script" path="res://scripts/player_save_state.gd" id="17_player_save_state"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_player"]
 radius = 5.5
@@ -19,6 +23,7 @@ radius = 5.5
 radius = 5.5
 
 [node name="Main" type="Node2D"]
+script = ExtResource("14_session")
 
 [node name="World" type="Node2D" parent="."]
 script = ExtResource("1_world")
@@ -35,6 +40,9 @@ script = ExtResource("4_health")
 [node name="Inventory" type="Node" parent="Player"]
 script = ExtResource("11_inventory")
 maximum_weight_kg = 20.0
+
+[node name="PlayerSaveState" type="Node" parent="Player"]
+script = ExtResource("17_player_save_state")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Player"]
 shape = SubResource("CircleShape2D_player")
@@ -65,6 +73,9 @@ position = Vector2(268, 178)
 item_id = &"medkit"
 amount = 1
 
+[node name="SaveManager" type="Node" parent="."]
+script = ExtResource("15_save_manager")
+
 [node name="HUD" type="CanvasLayer" parent="."]
 layer = 10
 
@@ -85,6 +96,14 @@ offset_right = -12.0
 offset_bottom = 46.0
 mouse_filter = 2
 script = ExtResource("10_ammo_hud")
+
+[node name="SaveLoadHUD" type="Control" parent="HUD"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_right = 0.0
+offset_bottom = 0.0
+mouse_filter = 1
+script = ExtResource("16_save_load_hud")
 
 [node name="Joystick" type="Control" parent="HUD"]
 offset_left = 16.0
