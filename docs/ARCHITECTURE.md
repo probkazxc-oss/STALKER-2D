@@ -32,6 +32,7 @@
 - Defeated bandits drop generic item pickups containing ammunition. Pickups transfer only the quantity the inventory can accept and remain in the world while a remainder exists.
 - Item definitions are data-only Resources. The inventory component owns item counts, stack limits, carry weight and validated save-data conversion.
 - The initial item catalog contains 9x19 ammunition and a field medkit. Medkits restore 35 health and are not consumed when the player is already at full health or dead.
+- One field medkit is placed near the starting location to exercise pickup and use during early mobile testing.
 - A compact BAG overlay displays carried items and supports using medkits; it does not pause combat. Its transparent input layer leaves the movement joystick and reload button usable while closed.
 - Muzzle flashes and impact sparks are drawn procedurally; bandits flash when hit and attempt to reach nearby positions occluded by world geometry.
 - The bandit has its own health component, displays a compact health bar, returns fire only with a clear ray to the player, and is removed after lethal damage.

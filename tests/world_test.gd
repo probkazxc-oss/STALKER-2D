@@ -40,7 +40,8 @@ func _run_tests() -> void:
 	var reload_button := scene.get_node_or_null("HUD/ReloadButton") as Control
 	var inventory := scene.get_node_or_null("Player/Inventory")
 	var inventory_hud := scene.get_node_or_null("HUD/InventoryHUD")
-	if world == null or player == null or joystick == null or health == null or survival_hud == null or bandit == null or reload_button == null or inventory == null or inventory_hud == null:
+	var field_medkit := scene.get_node_or_null("FieldMedkit") as Area2D
+	if world == null or player == null or joystick == null or health == null or survival_hud == null or bandit == null or reload_button == null or inventory == null or inventory_hud == null or field_medkit == null:
 		_fail("World, Player, Inventory, Health, HUD, Joystick, Bandit or ReloadButton node is missing.")
 		return
 	if scene.get_node_or_null("HUD/AimJoystick") != null or scene.get_node_or_null("HUD/FireButton") != null:
@@ -70,6 +71,9 @@ func _run_tests() -> void:
 		return
 	if int(player.get("collision_layer")) != 4 or int(bandit.get("collision_layer")) != 2:
 		_fail("Player and bandit must use separate collision layers for safe projectile filtering.")
+		return
+	if StringName(field_medkit.get("item_id")) != &"medkit" or int(field_medkit.get("amount")) != 1:
+		_fail("The starting field medkit pickup is missing or incorrectly configured.")
 		return
 	if int(inventory.call("get_item_count", &"9mm_ammo")) != 48:
 		_fail("Player starting ammunition must be initialized inside Inventory.")

@@ -12,6 +12,12 @@ func _run_tests() -> void:
 	var scene := packed.instantiate()
 	root.add_child(scene)
 	await physics_frame
+	var field_medkit := scene.get_node_or_null("FieldMedkit")
+	if field_medkit == null:
+		_fail("The main scene should include the test medkit pickup.")
+		return
+	field_medkit.queue_free()
+	await physics_frame
 
 	var player := scene.get_node_or_null("Player") as CharacterBody2D
 	var bandit := scene.get_node_or_null("Bandit") as CharacterBody2D

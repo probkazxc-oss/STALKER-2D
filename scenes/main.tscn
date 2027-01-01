@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://scripts/world.gd" id="1_world"]
 [ext_resource type="Script" path="res://scripts/player.gd" id="2_player"]
@@ -10,6 +10,7 @@
 [ext_resource type="Script" path="res://scripts/ammo_hud.gd" id="10_ammo_hud"]
 [ext_resource type="Script" path="res://scripts/inventory.gd" id="11_inventory"]
 [ext_resource type="Script" path="res://scripts/inventory_hud.gd" id="12_inventory_hud"]
+[ext_resource type="PackedScene" path="res://scenes/item_pickup.tscn" id="13_item_pickup"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_player"]
 radius = 5.5
@@ -58,6 +59,11 @@ shape = SubResource("CircleShape2D_bandit")
 
 [node name="Health" type="Node" parent="Bandit"]
 script = ExtResource("4_health")
+
+[node name="FieldMedkit" parent="." instance=ExtResource("13_item_pickup")]
+position = Vector2(268, 178)
+item_id = &"medkit"
+amount = 1
 
 [node name="HUD" type="CanvasLayer" parent="."]
 layer = 10

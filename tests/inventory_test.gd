@@ -17,9 +17,15 @@ func _run_tests() -> void:
 	var inventory := scene.get_node_or_null("Player/Inventory")
 	var health := scene.get_node_or_null("Player/Health")
 	var inventory_hud := scene.get_node_or_null("HUD/InventoryHUD")
-	if player == null or inventory == null or health == null or inventory_hud == null:
-		_fail("Player inventory, health component or inventory HUD is missing.")
+	var field_medkit := scene.get_node_or_null("FieldMedkit") as Area2D
+	if player == null or inventory == null or health == null or inventory_hud == null or field_medkit == null:
+		_fail("Player inventory, health component, field medkit or inventory HUD is missing.")
 		return
+	if StringName(field_medkit.get("item_id")) != &"medkit" or int(field_medkit.get("amount")) != 1:
+		_fail("A single test medkit should be placed in the starting location.")
+		return
+	field_medkit.queue_free()
+	await physics_frame
 	if int(inventory_hud.get("mouse_filter")) != Control.MOUSE_FILTER_IGNORE:
 		_fail("Inventory overlay must not block joystick or reload input while closed.")
 		return
@@ -121,13 +127,49 @@ func _run_tests() -> void:
 		_fail("A partially collected pickup should disappear once the remainder fits.")
 		return
 
-	inventory_hud.call("set_inventory_open", true)
-	if not bool(inventory_hud.call("is_inventory_open")):
-		_fail("Inventory HUD did not open.")
+	# Exercise the real pointer path: BAG opens, USE consumes one medkit, outside tap closes.
+	await process_frame
+	if inventory_hud.size.x < 300.0 or inventory_hud.size.y < 150.0:
+		_fail("Inventory overlay did not receive the expected viewport layout.")
 		return
-	inventory_hud.call("set_inventory_open", false)
+	health.call("take_damage", 70)
+	var bag_rect: Rect2 = inventory_hud.call("_get_button_rect")
+	var bag_tap := InputEventMouseButton.new()
+	bag_tap.button_index = MOUSE_BUTTON_LEFT
+	bag_tap.pressed = true
+	bag_tap.position = bag_rect.position + bag_rect.size * 0.5
+	inventory_hud.call("_input", bag_tap)
+	if not bool(inventory_hud.call("is_inventory_open")):
+		_fail("A tap on BAG did not open the inventory.")
+		return
+
+	var panel: Rect2 = inventory_hud.call("_get_panel_rect")
+	var entries: Array = inventory.call("get_item_entries")
+	var medkit_index := -1
+	for index in range(entries.size()):
+		if StringName(entries[index].get("item_id", "")) == &"medkit":
+			medkit_index = index
+			break
+	if medkit_index < 0:
+		_fail("Medkit row was not displayed in the inventory.")
+		return
+	var medkit_row_y := panel.position.y + 43.0 + float(medkit_index) * 24.0
+	var use_tap := InputEventMouseButton.new()
+	use_tap.button_index = MOUSE_BUTTON_LEFT
+	use_tap.pressed = true
+	use_tap.position = Vector2(panel.end.x - 33.5, medkit_row_y - 5.0)
+	inventory_hud.call("_input", use_tap)
+	if int(health.get("current_health")) != 65 or int(inventory.call("get_item_count", &"medkit")) != 1:
+		_fail("Tapping USE should heal 35 health and consume exactly one medkit.")
+		return
+
+	var outside_tap := InputEventMouseButton.new()
+	outside_tap.button_index = MOUSE_BUTTON_LEFT
+	outside_tap.pressed = true
+	outside_tap.position = Vector2(5.0, 5.0)
+	inventory_hud.call("_input", outside_tap)
 	if bool(inventory_hud.call("is_inventory_open")):
-		_fail("Inventory HUD did not close.")
+		_fail("Tapping outside the panel should close the inventory.")
 		return
 
 	print("INVENTORY_TESTS_PASSED: definitions, stacking, carry weight, medkit use, generic pickup, save validation and HUD toggle.")
