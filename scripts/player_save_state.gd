@@ -26,7 +26,7 @@ func validate_save_data(data: Dictionary) -> bool:
 	var health_value: Variant = data.get("health", null)
 	var magazine_value: Variant = data.get("magazine", null)
 	var inventory_data: Variant = data.get("inventory", null)
-	if typeof(position_data) != TYPE_DICTIONARY or typeof(health_value) != TYPE_INT or typeof(magazine_value) != TYPE_INT or typeof(inventory_data) != TYPE_DICTIONARY:
+	if typeof(position_data) != TYPE_DICTIONARY or not _is_integer_number(health_value) or not _is_integer_number(magazine_value) or typeof(inventory_data) != TYPE_DICTIONARY:
 		return false
 	var raw_x: Variant = position_data.get("x", null)
 	var raw_y: Variant = position_data.get("y", null)
@@ -62,6 +62,12 @@ func restore_save_data(data: Dictionary) -> bool:
 	_player.set_physics_process(true)
 	return true
 
+func _is_integer_number(value: Variant) -> bool:
+	if typeof(value) != TYPE_INT and typeof(value) != TYPE_FLOAT:
+		return false
+	var number := float(value)
+	return is_finite(number) and number == floorf(number)
+
 func _validate_inventory(data: Dictionary) -> bool:
 	var raw_items: Variant = data.get("items", null)
 	if typeof(raw_items) != TYPE_DICTIONARY:
@@ -70,10 +76,10 @@ func _validate_inventory(data: Dictionary) -> bool:
 	for raw_id in raw_items:
 		var definition: ItemDefinition = _inventory.call("get_item_definition", StringName(str(raw_id)))
 		var raw_amount: Variant = raw_items[raw_id]
-		if definition == null or (typeof(raw_amount) != TYPE_INT and typeof(raw_amount) != TYPE_FLOAT):
+		if definition == null or not _is_integer_number(raw_amount):
 			return false
 		var amount := int(raw_amount)
-		if amount < 1 or float(raw_amount) != float(amount) or amount > definition.max_stack:
+		if amount < 1 or amount > definition.max_stack:
 			return false
 		total_weight += definition.weight_kg * amount
 	return total_weight <= float(_inventory.get("maximum_weight_kg")) + 0.0001

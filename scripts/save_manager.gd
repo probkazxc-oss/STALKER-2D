@@ -66,7 +66,7 @@ func load_game(player_state: Node) -> bool:
 			continue
 		var version: Variant = payload.get("save_version", null)
 		var player_data: Variant = payload.get("player", null)
-		if typeof(version) != TYPE_INT or int(version) != SAVE_VERSION:
+		if not _is_integer_number(version) or int(version) != SAVE_VERSION:
 			last_error = "Unsupported or invalid save version in " + candidate
 			continue
 		if typeof(player_data) != TYPE_DICTIONARY or not bool(player_state.call("validate_save_data", player_data)):
@@ -80,6 +80,12 @@ func load_game(player_state: Node) -> bool:
 	if last_error.is_empty():
 		last_error = "No save file exists."
 	return false
+
+func _is_integer_number(value: Variant) -> bool:
+	if typeof(value) != TYPE_INT and typeof(value) != TYPE_FLOAT:
+		return false
+	var number := float(value)
+	return is_finite(number) and number == floorf(number)
 
 func _read_payload(path: String) -> Dictionary:
 	var file := FileAccess.open(path, FileAccess.READ)
