@@ -60,6 +60,8 @@ func restore_save_data(data: Dictionary) -> bool:
 	_health.set("current_health", int(data["health"]))
 	_health.emit_signal("health_changed", int(data["health"]), int(_health.get("maximum_health")))
 	_player.set_physics_process(true)
+	if _player.has_method("_emit_ammo_changed"):
+		_player.call("_emit_ammo_changed")
 	return true
 
 func _is_integer_number(value: Variant) -> bool:
