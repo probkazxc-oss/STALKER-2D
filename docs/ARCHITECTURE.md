@@ -79,3 +79,9 @@ The environment and characters are still original code-drawn placeholders, not f
 - An APK build is not the same as a successful on-device test.
 - Local co-op is not complete until two physical devices complete a real session.
 - Do not use proprietary S.T.A.L.K.E.R. game assets; create original assets with a compatible atmosphere.
+
+## Android build procedure
+
+- The Android workflow uses Godot 4.8, Java 17 and Android SDK platform/build tools 35.
+- A debug APK is exported to `build/STALKER-2D-debug.apk` and uploaded as the `STALKER-2D-Android-debug` Actions artifact.
+- Artifacts are retained for 14 days. The APK must still be installed and checked on a physical Android device; CI export alone does not verify device compatibility.
